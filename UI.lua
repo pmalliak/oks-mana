@@ -355,7 +355,11 @@ function ns.RefreshUI()
         or "Steps, in macro order. Each step uses the first item you have (gold edge).")
     listHolder:ClearAllPoints()
     listHolder:SetPoint("TOPLEFT", 12, -top)
-    win:SetHeight(top + math.max(1, #ns.Steps()) * RowH() + 190)
+    local height = top + math.max(1, #ns.Steps()) * RowH() + 190
+    win:SetHeight(height)
+    -- many rows: shrink the whole window to fit the screen
+    local screen = tonumber(UIParent:GetHeight()) or height
+    win:SetScale(math.min(1, screen * 0.95 / height))
 end
 
 local function AddFromInput(toStep)
@@ -505,11 +509,11 @@ local function Build()
     Cycle("Color", 110, -86, 60, "barBorderColor", colors)
     NumBox("Opacity %", 260, -86, "barAlpha", 10, 100)
     BarCheck("Count", 12, -112, "barShowCount")
-    NumBox("Size", 80, -112, "barCountSize", 6, 24)
-    Cycle("Font", 176, -112, 180, "barFont", FontChoices)
+    NumBox("Size", 90, -112, "barCountSize", 6, 24)
+    Cycle("Font", 190, -112, 180, "barFont", FontChoices)
     BarCheck("Cooldown numbers", 12, -138, "barCdNumbers")
-    BarCheck("Tooltips", 150, -138, "barTooltips")
-    BarCheck("Bar background", 250, -138, "barBackdrop")
+    BarCheck("Tooltips", 180, -138, "barTooltips")
+    BarCheck("Bar background", 290, -138, "barBackdrop")
     Cycle("Picker opens", 12, -162, 60, "barFlyDir",
         { { "AUTO", "Auto" }, { "UP", "Up" }, { "DOWN", "Down" }, { "LEFT", "Left" }, { "RIGHT", "Right" } })
     local barHint = Text(barOpts, 11, 0.6, 0.6, 0.6)

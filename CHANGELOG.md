@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.2 (2026-12-14)
+
+- Window: with many rows it shrinks to fit your screen. More room between the bar style options.
+
 ## 0.4.1 (2026-12-14)
 
 - Window: wider (480). Long names are cut off before the row's buttons instead of running under them.
