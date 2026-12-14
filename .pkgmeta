@@ -7,5 +7,6 @@ manual-changelog:
   markup-type: markdown
 
 ignore:
+  - tests
   - curseforge
   - .github
