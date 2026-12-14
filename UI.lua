@@ -12,7 +12,7 @@ local BTN = { 0.1, 0.105, 0.115, 1 }
 local BTN_HOVER = { 0.15, 0.155, 0.17, 1 }
 local FONT = STANDARD_TEXT_FONT
 
-local WIDTH, ROW_H, ICON = 500, 50, 20
+local WIDTH, ROW_H, ICON = 506, 50, 20
 
 local win, selected, input = nil, nil, nil
 local rowsBy = {} -- [view] = rows

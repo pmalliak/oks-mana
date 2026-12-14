@@ -6,7 +6,7 @@
 local ADDON, ns = ...
 
 -- "rest" = resting outside instances (cities, inns); "world" = the rest of the world.
-ns.WHERE = { { "world", "World" }, { "rest", "Rest" }, { "dungeon", "Dungeon" }, { "raid", "Raid" },
+ns.WHERE = { { "rest", "Rest" }, { "world", "World" }, { "dungeon", "Dungeon" }, { "raid", "Raid" },
              { "pvp", "BG" } } -- Forever has no arenas
 ns.GROUPS = { { "solo", "Solo" }, { "party", "Party" }, { "raidgroup", "Raid grp" } }
 

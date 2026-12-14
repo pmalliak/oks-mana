@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.10 (2026-12-14)
+
+- Bar rows: place chips in the order Rest, World, Dungeon, Raid, BG; a little more room at the row's end.
+
 ## 0.4.9 (2026-12-14)
 
 - Bar: new "Rest" place chip: resting outside instances (towns, inns) is separate from World. Buttons you had hidden in the World start hidden in Rest too. The weapon button now reads Main / Off.
