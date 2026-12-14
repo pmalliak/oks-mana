@@ -395,15 +395,40 @@ end
 local function Cooldown(b)
     if not b.itemId then return end
     if ns.IsSpell(b.itemId) then
-        local start, duration
+        local sid = -b.itemId
+        -- the button casts by name, so read the rank it really casts
+        local name = ns.SpellName(sid)
+        if name and C_Spell and C_Spell.GetSpellInfo then
+            local ok, si = pcall(C_Spell.GetSpellInfo, name)
+            if ok and type(si) == "table" and type(si.spellID) == "number" and not Secret(si.spellID) then sid = si.spellID end
+        end
+        local info
         if C_Spell and C_Spell.GetSpellCooldown then
-            local ok, info = pcall(C_Spell.GetSpellCooldown, -b.itemId)
-            if ok and type(info) == "table" then start, duration = info.startTime, info.duration end
+            local ok, r = pcall(C_Spell.GetSpellCooldown, sid)
+            if ok and type(r) == "table" then info = r end
+        end
+        -- In combat the start and duration can be secret, and SetCooldown refuses them.
+        -- A duration object still works there (as EllesmereUI's bars do it).
+        if info and C_Spell.GetSpellCooldownDuration and b.cd.SetCooldownFromDurationObject then
+            local active, gcd = info.isActive, info.isOnGCD
+            if Secret(active) then active = true end
+            if Secret(gcd) then gcd = false end
+            if active and not gcd then
+                local ok, dur = pcall(C_Spell.GetSpellCooldownDuration, sid)
+                if ok and dur and pcall(b.cd.SetCooldownFromDurationObject, b.cd, dur) then return end
+            else
+                if b.cd.Clear then b.cd:Clear() end
+                return
+            end
+        end
+        local start, duration
+        if info then
+            start, duration = info.startTime, info.duration
         elseif GetSpellCooldown then
-            local ok, s, d = pcall(GetSpellCooldown, -b.itemId)
+            local ok, s, d = pcall(GetSpellCooldown, sid)
             if ok then start, duration = s, d end
         end
-        if start then pcall(b.cd.SetCooldown, b.cd, start, duration) end
+        if start and not Secret(start) and not Secret(duration) then pcall(b.cd.SetCooldown, b.cd, start, duration) end
         return
     end
     local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
