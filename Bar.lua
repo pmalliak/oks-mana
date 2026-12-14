@@ -280,7 +280,7 @@ local function MakeButton(i)
         if mouse == "RightButton" and not down then ns.ToggleFlyout(self) end
     end)
     b:SetScript("OnEnter", function(self)
-        if not self.itemId or not ns.db.barTooltips then return end
+        if not self.itemId or not ns.db.barTooltips then GameTooltip:Hide(); return end
         TipOwner(self)
         ns.TipFor(self.itemId)
         if self.entry and #self.entry.items > 1 then
@@ -315,6 +315,7 @@ local function MakeFlyButton(i)
         ns.Update()
     end)
     b:SetScript("OnEnter", function(self)
+        if not self.itemId or not ns.db.barTooltips then GameTooltip:Hide(); return end
         TipOwner(self)
         ns.TipFor(self.itemId)
         GameTooltip:AddLine("Click: use it, and keep using this one", 0.6, 0.6, 0.6)
