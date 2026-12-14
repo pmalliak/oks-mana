@@ -182,3 +182,11 @@ ns.RefreshUI()
 ns.view = "mana"; ns.RefreshUI(); eq(#ns.Steps("mana"), nMana)
 ns.view = "bar"
 print("spells done")
+-- spell cooldown through a duration object (combat-safe path)
+local DUR = 0
+C_Spell.GetSpellCooldown = function(s) return { startTime = 1, duration = 8, isActive = true, isOnGCD = false } end
+C_Spell.GetSpellCooldownDuration = function(s) DUR = DUR + 1; return {} end
+ns.BarCooldowns(); assert(DUR > 0, "duration object used")
+C_Spell.GetSpellCooldown = function(s) return { startTime = 0, duration = 0, isActive = false } end
+ns.BarCooldowns()
+print("spell cd done")
