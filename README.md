@@ -18,7 +18,7 @@ that step, or burn the weakest ones first.
 
 The **consumable bar** (Bar tab) has one button per group of items, for example all your
 foods, or elixirs that give the same stat. Each button uses the first item of its group you
-have, and you choose where it shows: World, Rest (towns and inns), Dungeon, Raid, BG,
+have, and you choose where it shows: Rest (towns and inns), World, Dungeon, Raid, BG,
 Solo, Party or Raid group. Its look is yours too: size, per row, spacing, growth direction, border, opacity,
 count font and size, cooldown numbers, tooltips and background. Unlock it to move it.
 

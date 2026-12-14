@@ -100,7 +100,8 @@ function ns.ShowsHere(entry, place, group)
     return not ns.Buffed(entry)
 end
 
-local bar, mover, flyout
+local bar, mover, flyout, holder
+local combatDriver = false
 local auraWaiting = false -- a buff changed while the picker was open
 local buttons = {}
 local flyButtons = {}
@@ -211,7 +212,11 @@ local function SavePosition()
 end
 
 local function MakeBar()
-    bar = CreateFrame("Frame", "OKSManaBar", UIParent)
+    -- The holder only exists for "Hide in combat": a state driver shows and hides it
+    -- with the game's own combat state, which also works in combat (addon code can't).
+    holder = CreateFrame("Frame", "OKSManaBarHolder", UIParent)
+    holder:SetAllPoints(UIParent)
+    bar = CreateFrame("Frame", "OKSManaBar", holder)
     bar:SetSize(40, 40)
     local p = ns.db.barPoint
     if p then bar:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else bar:SetPoint("CENTER", UIParent, "CENTER", 0, -220) end
@@ -570,6 +575,13 @@ function ns.BarUpdate()
         bar.bg:SetColorTexture(0.055, 0.06, 0.065, 0.8)
     end
     bar.bg:SetShown(db.barBackdrop and #list > 0)
+    if db.barHideCombat and RegisterStateDriver then
+        if not combatDriver then RegisterStateDriver(holder, "visibility", "[combat] hide; show"); combatDriver = true end
+    elseif combatDriver then
+        UnregisterStateDriver(holder, "visibility")
+        combatDriver = false
+        holder:Show()
+    end
     local unlocked = not db.barLocked
     mover:SetShown(unlocked and db.barShown)
     bar:SetShown(db.barShown and (#list > 0 or unlocked))

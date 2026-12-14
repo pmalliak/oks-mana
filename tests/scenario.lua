@@ -193,3 +193,7 @@ print("spell cd done")
 -- Rest place: towns and inns apart from the World
 INSTANCE = { false, "none" }; RESTING = true; local p = ns.Context(); eq(p, "rest"); RESTING = false; eq((ns.Context()), "world")
 print("rest done")
+-- hide in combat: a visibility state driver on the holder
+ns.db.barHideCombat = true; ns.Changed(); RunTimers(); eq(DRIVERS[OKSManaBarHolder], "[combat] hide; show")
+ns.db.barHideCombat = false; ns.Changed(); RunTimers(); eq(DRIVERS[OKSManaBarHolder], nil)
+print("hide combat done")
