@@ -37,3 +37,10 @@ Commands: `/oksmana` or `/okm` opens the window, `/okm macro` prints the macro,
 `/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button.
 
 Macros can't be changed in combat, so the macro is rebuilt as soon as combat ends.
+
+## Development
+
+Tests run the addon in a stubbed WoW API with Lua 5.1: `pip install lupa`, then
+`python3 tests/run.py`. Releases: put a new `## X.Y.Z` heading at the top of
+CHANGELOG.md and the same version in OKSMana.toc, then merge to main; the Tag release
+workflow tags `vX.Y.Z` for the CurseForge packager.
