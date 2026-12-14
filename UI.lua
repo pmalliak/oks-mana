@@ -516,9 +516,7 @@ local function Build()
     BarCheck("Bar background", 290, -138, "barBackdrop")
     Cycle("Picker opens", 12, -162, 60, "barFlyDir",
         { { "AUTO", "Auto" }, { "UP", "Up" }, { "DOWN", "Down" }, { "LEFT", "Left" }, { "RIGHT", "Right" } })
-    local barHint = Text(barOpts, 11, 0.6, 0.6, 0.6)
-    barHint:SetPoint("TOPLEFT", 170, -164)
-    barHint:SetText("Right click a bar button to pick an item.")
+    NumBox("Cooldown size (0 = auto)", 180, -162, "barCdSize", 0, 40)
 
     local modeLabel = Text(macroOpts, 12)
     modeLabel:SetPoint("TOPLEFT", 12, -12)

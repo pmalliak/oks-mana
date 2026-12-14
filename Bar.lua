@@ -169,6 +169,13 @@ local function StyleButton(b, size)
     b.count:SetFont(FontPath(), tonumber(db.barCountSize) or 11, "OUTLINE")
     b.count:SetShown(db.barShowCount)
     if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not db.barCdNumbers) end
+    -- cooldown numbers: your font, size from the option (0 = grows with the button)
+    local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
+    if fs and fs.SetFont then
+        local n = tonumber(db.barCdSize) or 0
+        if n <= 0 then n = math.floor(size * 0.45 + 0.5) end
+        fs:SetFont(FontPath(), n, "OUTLINE")
+    end
 end
 
 local function ItemIcon(id) return ns.IconOf(id) end
