@@ -45,7 +45,7 @@ ns.LISTS.health.defaults = ns.DEFAULT_HEALTH
 
 -- Consumable bar buttons: each one uses the first item of its group you have. hide[key]
 -- = true hides it there (keys in ns.WHERE and ns.GROUPS, Bar.lua). These start raid-only.
-local RAID_ONLY = { world = true, dungeon = true, pvp = true }
+local RAID_ONLY = { world = true, rest = true, dungeon = true, pvp = true }
 ns.DEFAULT_BAR = {
     { key = "flask", name = "Flask", on = true, hide = RAID_ONLY,
       items = { 13512 } },                                    -- Flask of Supreme Power
@@ -425,13 +425,20 @@ f:SetScript("OnEvent", function(self, event, arg1)
         for _, list in pairs(ns.LISTS) do
             if type(ns.db[list.field]) ~= "table" then ns.db[list.field] = CopySteps(list.defaults) end
         end
+        -- 0.4.9 split "rest" (towns, inns) from World: buttons hidden in the World start hidden there too
+        if not ns.db.restSplit then
+            for _, e in ipairs(ns.db.barItems or {}) do
+                if e.hide and e.hide.world then e.hide.rest = true end
+            end
+            ns.db.restSplit = true
+        end
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         if ns.BuildMinimap then ns.BuildMinimap() end
         for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
                              "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED",
                              "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE",
-                             "SPELL_UPDATE_COOLDOWN", "SPELLS_CHANGED" }) do
+                             "SPELL_UPDATE_COOLDOWN", "SPELLS_CHANGED", "PLAYER_UPDATE_RESTING" }) do
             self:RegisterEvent(e)
         end
         if self.RegisterUnitEvent then self:RegisterUnitEvent("UNIT_AURA", "player") else self:RegisterEvent("UNIT_AURA") end

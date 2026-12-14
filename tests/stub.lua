@@ -96,3 +96,4 @@ C_Spell = {
   GetSpellInfo = function(n) for id, name in pairs(SPELLNAMES) do if name == n and KNOWN[id] then return { spellID = id, name = name } end end end,
 }
 function CreateFont(name) local f = setmetatable({}, {__index=function() return function() end end}); rawset(_G, name, f); return f end
+function IsResting() return RESTING end

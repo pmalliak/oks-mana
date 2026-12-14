@@ -190,3 +190,6 @@ ns.BarCooldowns(); assert(DUR > 0, "duration object used")
 C_Spell.GetSpellCooldown = function(s) return { startTime = 0, duration = 0, isActive = false } end
 ns.BarCooldowns()
 print("spell cd done")
+-- Rest place: towns and inns apart from the World
+INSTANCE = { false, "none" }; RESTING = true; local p = ns.Context(); eq(p, "rest"); RESTING = false; eq((ns.Context()), "world")
+print("rest done")

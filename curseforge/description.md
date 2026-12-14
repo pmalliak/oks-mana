@@ -15,7 +15,7 @@ A guild addon from **One Knight Stands** for WoW Forever. It keeps your mana and
 
 - **One button per group**: put all your foods, or elixirs that give the same stat, in one group. The button uses the first one you have.
 - **Pick another one**: right-click a button to choose another item of its group. A small arrow shows when there is more than one, and you choose which way the picker opens.
-- **Show it where you need it**: each button can show or hide in the World, Dungeons, Raids and BGs, and when you are Solo, in a Party or in a Raid group.
+- **Show it where you need it**: each button can show or hide in the World, while resting (towns and inns), in Dungeons, Raids and BGs, and when you are Solo, in a Party or in a Raid group.
 - **Hide while buffed**: a button can hide while you have its buff, for example an elixir or Arcane Intellect that is already up. Use the item's own buff or type the buff's name.
 - **Weapon items**: oils, sharpening stones and mage weapon scrolls go on your main hand or off hand weapon by themselves.
 - **Spells too**: add Conjure, Armor or Intellect spells by name, id, shift-click or drag from the spellbook. They are cast at your highest rank.

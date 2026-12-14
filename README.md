@@ -18,8 +18,8 @@ that step, or burn the weakest ones first.
 
 The **consumable bar** (Bar tab) has one button per group of items, for example all your
 foods, or elixirs that give the same stat. Each button uses the first item of its group you
-have, and you choose where it shows: World, Dungeon, Raid, BG, Solo, Party or Raid
-group. Its look is yours too: size, per row, spacing, growth direction, border, opacity,
+have, and you choose where it shows: World, Rest (towns and inns), Dungeon, Raid, BG,
+Solo, Party or Raid group. Its look is yours too: size, per row, spacing, growth direction, border, opacity,
 count font and size, cooldown numbers, tooltips and background. Unlock it to move it.
 
 Spells go on the bar too (Bar tab only): type `s` and the spell id, the spell's name,
@@ -37,10 +37,3 @@ Commands: `/oksmana` or `/okm` opens the window, `/okm macro` prints the macro,
 `/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button.
 
 Macros can't be changed in combat, so the macro is rebuilt as soon as combat ends.
-
-## Development
-
-Tests run the addon in a stubbed WoW API with Lua 5.1: `pip install lupa`, then
-`python3 tests/run.py`. Releases: put a new `## X.Y.Z` heading at the top of
-CHANGELOG.md and the same version in OKSMana.toc, then merge to main; the Tag release
-workflow tags `vX.Y.Z` for the CurseForge packager.
