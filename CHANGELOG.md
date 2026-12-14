@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.3 (2026-12-14)
+
+- Bar: with Tooltips off, the right-click picker shows no tooltips either, and a tooltip left open by something else is closed when you hover a bar button.
+
 ## 0.4.2 (2026-12-14)
 
 - Window: with many rows it shrinks to fit your screen. More room between the bar style options.
