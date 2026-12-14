@@ -1,0 +1,33 @@
+# OKS Mana
+
+One macro for all your mana on WoW: Forever. Made for One Knight Stands.
+
+The addon keeps a macro called **OKSMana** up to date. Each press uses the next step,
+in your order:
+
+1. Robe of the Archmage (only while you wear it; 375 to 625 mana, 5 min cooldown)
+2. Your best mana gem (Ruby, Citrine, Jade, Agate)
+3. Your best mana potion
+4. Demonic Rune or Dark Rune (they cost health)
+
+A second macro, **OKSHealth**, works the same way: your best healthstone, then your best
+healing potion. Switch between them with the Mana and Health tabs.
+
+Each step has a "Big first / Small first" button: use the strongest item you have from
+that step, or burn the weakest ones first.
+
+The **consumable bar** (Bar tab) has one button per group of items, for example all your
+foods, or elixirs that give the same stat. Each button uses the first item of its group you
+have, and you choose where it shows: World, Dungeon, Raid, BG, Solo, Party or Raid
+group. Its look is yours too: size, per row, spacing, growth direction, border, opacity,
+count font and size, cooldown numbers, tooltips and background. Unlock it to move it.
+
+Everything is yours to change: switch steps off, move them up or down, add any item
+(a trinket, another potion) as a new step or to an existing step, or remove items.
+Steps on cooldown are left out when the macro is rebuilt, and it comes back once ready.
+"All ready" mode uses every ready step on one press instead.
+
+Commands: `/oksmana` or `/okm` opens the window, `/okm macro` prints the macro,
+`/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button.
+
+Macros can't be changed in combat, so the macro is rebuilt as soon as combat ends.

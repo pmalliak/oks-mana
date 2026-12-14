@@ -1,0 +1,496 @@
+-- Bar.lua: the consumable bar. One secure button per bar entry; each entry is a group
+-- of items (different foods, elixirs with the same stat...) and the button uses the
+-- first one you have, like a macro step. Each entry also says where it shows: by
+-- place (world, dungeon, raid, battleground) and by group (solo, party, raid).
+-- Buttons can only change out of combat; changes asked for in combat wait for it to end.
+local ADDON, ns = ...
+
+ns.WHERE = { { "world", "World" }, { "dungeon", "Dungeon" }, { "raid", "Raid" },
+             { "pvp", "BG" } } -- Forever has no arenas
+ns.GROUPS = { { "solo", "Solo" }, { "party", "Party" }, { "raidgroup", "Raid grp" } }
+
+-- Where you are now: place key and group key.
+function ns.Context()
+    local place = "world"
+    local inInstance, kind = IsInInstance()
+    if inInstance then
+        if kind == "raid" then place = "raid"
+        elseif kind == "pvp" or kind == "arena" then place = "pvp"
+        elseif kind == "party" or kind == "scenario" then place = "dungeon" end
+    end
+    local group = "solo"
+    if IsInRaid and IsInRaid() then group = "raidgroup"
+    elseif IsInGroup and IsInGroup() then group = "party" end
+    return place, group
+end
+
+-- Hide while buffed ----------------------------------------------------------------
+-- entry.buffHide: the button hides while you have the buff. entry.buff: buff names or
+-- spell IDs, comma separated; empty = the spell of the group's items (their own effect).
+-- Aura data can be secret in combat: those auras are skipped, and the bar only changes
+-- out of combat anyway.
+
+local function ItemSpell(id)
+    local f = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    if not f then return end
+    local ok, name, sid = pcall(f, id)
+    if ok then return name, sid end
+end
+
+local function Secret(v) return issecretvalue and issecretvalue(v) end
+
+local function PlayerBuffs()
+    local names, ids = {}, {}
+    for i = 1, 255 do
+        local name, sid
+        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+            local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            if not a then break end
+            name, sid = a.name, a.spellId
+        elseif UnitBuff then
+            local r = { UnitBuff("player", i) }
+            if not r[1] then break end
+            name, sid = r[1], r[10]
+        else
+            break
+        end
+        if type(name) == "string" and not Secret(name) then names[name:lower()] = true end
+        if type(sid) == "number" and not Secret(sid) then ids[sid] = true end
+    end
+    return names, ids
+end
+
+-- What the entry watches: numbers are spell IDs, strings are lower case buff names.
+function ns.BuffWords(entry)
+    local out = {}
+    if entry.buff and entry.buff:match("%S") then
+        for w in entry.buff:gmatch("[^,]+") do
+            w = w:match("^%s*(.-)%s*$")
+            if w ~= "" then out[#out + 1] = tonumber(w) or w:lower() end
+        end
+    else
+        for _, id in ipairs(entry.items) do
+            local name, sid = ItemSpell(id)
+            if type(sid) == "number" then out[#out + 1] = sid end
+            if type(name) == "string" and name ~= "" then out[#out + 1] = name:lower() end
+        end
+    end
+    return out
+end
+
+function ns.Buffed(entry)
+    if not entry.buffHide then return false end
+    local names, ids = PlayerBuffs()
+    for _, w in ipairs(ns.BuffWords(entry)) do
+        if (type(w) == "number" and ids[w]) or (type(w) == "string" and names[w]) then return true end
+    end
+    return false
+end
+
+-- Should this entry show here? Hidden when its place or its group is switched off,
+-- or while its buff is up.
+function ns.ShowsHere(entry, place, group)
+    if not entry.on then return false end
+    local hide = entry.hide or {}
+    if hide[place] or hide[group] then return false end
+    return not ns.Buffed(entry)
+end
+
+local bar, mover, flyout
+local buttons = {}
+local flyButtons = {}
+
+-- The item a bar button uses: the one you picked from its flyout while you still have
+-- it, otherwise the first one of the group you have.
+function ns.ItemFor(entry)
+    local pick = entry.pick
+    if pick and ns.Have(pick) then
+        for _, id in ipairs(entry.items) do if id == pick then return pick end end
+    end
+    return ns.BestOf(entry)
+end
+
+-- Style ---------------------------------------------------------------------------------
+
+ns.BORDER_COLORS = {
+    { "black", "Black", { 0, 0, 0, 1 } },
+    { "grey", "Grey", { 0.22, 0.23, 0.25, 1 } },
+    { "peach", "Peach", { 0.96, 0.66, 0.46, 1 } },
+    { "gold", "Gold", { 1, 0.82, 0, 1 } },
+    { "class", "Class", nil },
+}
+
+local function BorderColor()
+    local key = ns.db.barBorderColor
+    for _, c in ipairs(ns.BORDER_COLORS) do
+        if c[1] == key then
+            if c[3] then return c[3] end
+            local _, class = UnitClass("player")
+            local cc = class and (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class)
+                or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
+            if cc then return { cc.r, cc.g, cc.b, 1 } end
+        end
+    end
+    return { 0, 0, 0, 1 }
+end
+
+-- Fonts: the game's own, plus every font LibSharedMedia knows (EllesmereUI and others add theirs).
+function ns.FontNames()
+    local names = { "Default" }
+    local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if LSM and LSM.List then
+        for _, n in ipairs(LSM:List("font")) do names[#names + 1] = n end
+    end
+    return names
+end
+
+local function FontPath()
+    local name = ns.db.barFont
+    local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if name and name ~= "Default" and LSM and LSM.Fetch then
+        local path = LSM:Fetch("font", name, true)
+        if path then return path end
+    end
+    return STANDARD_TEXT_FONT
+end
+
+local function StyleButton(b, size)
+    local db = ns.db
+    local edge = math.max(0, math.min(4, tonumber(db.barBorder) or 1))
+    b:SetSize(size, size)
+    b.icon:ClearAllPoints()
+    b.icon:SetPoint("TOPLEFT", edge, -edge)
+    b.icon:SetPoint("BOTTOMRIGHT", -edge, edge)
+    local c = BorderColor()
+    b.edge:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+    b.edge:SetShown(edge > 0)
+    b.count:SetFont(FontPath(), tonumber(db.barCountSize) or 11, "OUTLINE")
+    b.count:SetShown(db.barShowCount)
+    if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not db.barCdNumbers) end
+end
+
+local function ItemIcon(id)
+    local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))
+    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+local function SavePosition()
+    local point, _, rel, x, y = bar:GetPoint()
+    ns.db.barPoint = { point or "CENTER", rel or "CENTER", x or 0, y or 0 }
+end
+
+local function MakeBar()
+    bar = CreateFrame("Frame", "OKSManaBar", UIParent)
+    bar:SetSize(40, 40)
+    local p = ns.db.barPoint
+    if p then bar:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else bar:SetPoint("CENTER", UIParent, "CENTER", 0, -220) end
+    bar:SetMovable(true)
+    bar:SetClampedToScreen(true)
+    -- shown only while unlocked: drag handle over the buttons
+    mover = CreateFrame("Frame", nil, bar, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    mover:SetAllPoints()
+    mover:SetFrameLevel(bar:GetFrameLevel() + 20)
+    if mover.SetBackdrop then
+        mover:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        mover:SetBackdropColor(0.96, 0.66, 0.46, 0.25)
+        mover:SetBackdropBorderColor(0.96, 0.66, 0.46, 1)
+    end
+    mover.text = mover:CreateFontString(nil, "OVERLAY")
+    mover.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    mover.text:SetPoint("BOTTOM", mover, "TOP", 0, 2)
+    mover.text:SetText("OKS Mana bar: drag to move, /okm lock")
+    mover:EnableMouse(true)
+    mover:RegisterForDrag("LeftButton")
+    mover:SetScript("OnDragStart", function() bar:StartMoving() end)
+    mover:SetScript("OnDragStop", function() bar:StopMovingOrSizing(); SavePosition() end)
+end
+
+-- Where the item picker pops out: "UP", "DOWN", "LEFT" or "RIGHT".
+-- "AUTO" pops out away from the bar's rows (up when rows grow down).
+function ns.FlyDir()
+    local dir = ns.db.barFlyDir or "AUTO"
+    if dir == "AUTO" then dir = ns.db.barGrowY ~= "UP" and "UP" or "DOWN" end
+    return dir
+end
+
+-- Tooltip on the side opposite the picker, so the two never overlap.
+local TIP_POINT = {
+    UP = { "TOP", "BOTTOM", 0, -4 },
+    DOWN = { "BOTTOM", "TOP", 0, 4 },
+    LEFT = { "LEFT", "RIGHT", 4, 0 },
+    RIGHT = { "RIGHT", "LEFT", -4, 0 },
+}
+local function TipOwner(self)
+    local p = TIP_POINT[ns.FlyDir()] or TIP_POINT.UP
+    GameTooltip:SetOwner(self, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetPoint(p[1], self, p[2], p[3], p[4])
+end
+
+local function MakeButton(i)
+    local b = CreateFrame("Button", "OKSManaBarButton" .. i, bar, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "item")
+    -- Oils, sharpening stones and mage weapon scrolls ask for a weapon after use: the
+    -- secure button then uses it on this inventory slot (16 main hand, 17 off hand).
+    -- Items that need no target ignore it.
+    b:SetAttribute("target-slot", 16)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.edge = b:CreateTexture(nil, "BACKGROUND")
+    b.edge:SetAllPoints()
+    b.edge:SetColorTexture(0, 0, 0, 1)
+    b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+    b.cd:SetAllPoints(b.icon)
+    b.count = b:CreateFontString(nil, "OVERLAY")
+    b.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    -- small arrow on the edge the picker opens from: more than one item to choose
+    b.more = b:CreateTexture(nil, "OVERLAY", nil, 7)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("UI-HUD-ActionBar-Flyout") then
+        b.more:SetAtlas("UI-HUD-ActionBar-Flyout")
+    else
+        b.more:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
+        b.more:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+    end
+    b.more.tc = { b.more:GetTexCoord() } -- ULx, ULy, LLx, LLy, URx, URy, LRx, LRy
+    b.more:Hide()
+    -- right click does nothing secure (an empty macro) and opens the flyout instead
+    b:SetAttribute("type2", "macro")
+    b:SetAttribute("macrotext2", "")
+    b:HookScript("PostClick", function(self, mouse, down)
+        if mouse == "RightButton" and not down then ns.ToggleFlyout(self) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not self.itemId or not ns.db.barTooltips then return end
+        TipOwner(self)
+        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemId) else GameTooltip:SetHyperlink("item:" .. self.itemId) end
+        if self.entry and #self.entry.items > 1 then
+            GameTooltip:AddLine("Right click: choose another one of this group", 0.6, 0.6, 0.6)
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    return b
+end
+
+-- Flyout ------------------------------------------------------------------------------
+-- Right click a bar button: the group's other items you have pop out next to it. Click
+-- one to use it; the button keeps using that one from then on. Out of combat only (the
+-- game doesn't let addons show secure buttons in combat).
+
+local function MakeFlyButton(i)
+    local b = CreateFrame("Button", "OKSManaFlyButton" .. i, flyout, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "item")
+    b.edge = b:CreateTexture(nil, "BACKGROUND")
+    b.edge:SetAllPoints()
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.count = b:CreateFontString(nil, "OVERLAY")
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:HookScript("PostClick", function(self, mouse, down)
+        if self.entry then self.entry.pick = self.itemId end
+        if down then return end
+        if not InCombatLockdown() then flyout:Hide() end
+        ns.Update()
+    end)
+    b:SetScript("OnEnter", function(self)
+        TipOwner(self)
+        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemId) else GameTooltip:SetHyperlink("item:" .. self.itemId) end
+        GameTooltip:AddLine("Click: use it, and keep using this one", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    return b
+end
+
+function ns.ToggleFlyout(owner)
+    if InCombatLockdown() then return end
+    if not flyout then
+        flyout = CreateFrame("Frame", "OKSManaFlyout", UIParent)
+        flyout:SetFrameStrata("DIALOG")
+        flyout:Hide()
+    end
+    if flyout:IsShown() and flyout.owner == owner then flyout:Hide(); return end
+    local entry = owner.entry
+    if not entry then return end
+    local have = {}
+    for _, id in ipairs(entry.items) do
+        if id ~= owner.itemId and ns.Have(id) then have[#have + 1] = id end
+    end
+    if #have == 0 then flyout:Hide(); return end
+    local size = owner:GetWidth() or 32
+    local gap = math.max(0, tonumber(ns.db.barSpacing) or 3)
+    local dir = ns.FlyDir()
+    local c = { 0, 0, 0, 1 }
+    for i, id in ipairs(have) do
+        local b = flyButtons[i] or MakeFlyButton(i)
+        flyButtons[i] = b
+        b.itemId, b.entry = id, entry
+        b:SetAttribute("item", "item:" .. id)
+        b:SetAttribute("target-slot", entry.offHand and 17 or 16)
+        b:SetSize(size, size)
+        local edge = math.max(0, math.min(4, tonumber(ns.db.barBorder) or 1))
+        b.icon:ClearAllPoints()
+        b.icon:SetPoint("TOPLEFT", edge, -edge)
+        b.icon:SetPoint("BOTTOMRIGHT", -edge, edge)
+        b.icon:SetTexture(ItemIcon(id))
+        b.edge:SetColorTexture(c[1], c[2], c[3], 1)
+        b.count:SetFont(STANDARD_TEXT_FONT, tonumber(ns.db.barCountSize) or 11, "OUTLINE")
+        local n = ns.Count(id)
+        b.count:SetText(n > 1 and n or "")
+        b:ClearAllPoints()
+        local off = i * (size + gap)
+        if dir == "UP" then b:SetPoint("BOTTOM", owner, "BOTTOM", 0, off)
+        elseif dir == "DOWN" then b:SetPoint("TOP", owner, "TOP", 0, -off)
+        elseif dir == "LEFT" then b:SetPoint("RIGHT", owner, "RIGHT", -off, 0)
+        else b:SetPoint("LEFT", owner, "LEFT", off, 0) end
+        b:Show()
+    end
+    for i = #have + 1, #flyButtons do flyButtons[i]:Hide() end
+    flyout.owner = owner
+    flyout:SetAllPoints(owner)
+    flyout:Show()
+end
+
+local function Cooldown(b)
+    if not b.itemId then return end
+    local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    if not f then return end
+    local ok, start, duration, enable = pcall(f, b.itemId)
+    if ok and start then pcall(b.cd.SetCooldown, b.cd, start, duration) end
+end
+
+-- The arrow points up when drawn unrotated; it sits on the picker's side. The last
+-- value says which original corner each new corner (UL, LL, UR, LR) shows: a turn of
+-- 0, 180, 90 clockwise or 90 counterclockwise.
+local MORE = {
+    UP = { "TOP", 0, 2, { 1, 2, 3, 4 } },
+    DOWN = { "BOTTOM", 0, -2, { 4, 3, 2, 1 } },
+    LEFT = { "LEFT", -2, 0, { 3, 1, 4, 2 } },
+    RIGHT = { "RIGHT", 2, 0, { 2, 4, 1, 3 } },
+}
+local function TurnArrow(tex, order)
+    local tc = tex.tc
+    if not tc or #tc < 8 then return end
+    local out = {}
+    for i, c in ipairs(order) do
+        out[i * 2 - 1], out[i * 2] = tc[c * 2 - 1], tc[c * 2]
+    end
+    tex:SetTexCoord(unpack(out))
+end
+local function Marker(b)
+    local other = false
+    if b.entry and b.itemId then
+        for _, id in ipairs(b.entry.items) do
+            if id ~= b.itemId and ns.Have(id) then other = true; break end
+        end
+    end
+    if not other then b.more:Hide(); return end
+    local m = MORE[ns.FlyDir()] or MORE.UP
+    local size = b:GetWidth() or 32
+    local long, short = math.max(8, size * 0.5), math.max(4, size * 0.22)
+    if m[1] == "LEFT" or m[1] == "RIGHT" then b.more:SetSize(short, long) else b.more:SetSize(long, short) end
+    b.more:ClearAllPoints()
+    b.more:SetPoint(m[1], b, m[1], m[2], m[3])
+    TurnArrow(b.more, m[4])
+    b.more:Show()
+end
+
+-- With entry.sumCount the button shows how many of all the group's items you have.
+local function Count(b)
+    if not b.itemId then return end
+    local n = ns.Count(b.itemId)
+    if b.entry and b.entry.sumCount then
+        n = 0
+        for _, id in ipairs(b.entry.items) do n = n + ns.Count(id) end
+    end
+    b.count:SetText(n > 1 and n or "")
+    b.icon:SetDesaturated(n == 0)
+    Marker(b)
+end
+
+-- Cooldown swipes and counts change any time, also in combat (no protected calls).
+-- Called on PLAYER_REGEN_DISABLED, just before combat lockdown starts.
+function ns.BarCombatStart()
+    if flyout and flyout:IsShown() then flyout:Hide() end
+end
+
+function ns.BarCooldowns()
+    for _, b in ipairs(buttons) do if b:IsShown() then Cooldown(b) end end
+end
+function ns.BarCounts()
+    for _, b in ipairs(buttons) do if b:IsShown() then Count(b) end end
+end
+
+local waiting = false
+
+-- Which buttons show and which item each one uses. Out of combat only.
+function ns.BarUpdate()
+    if InCombatLockdown() then
+        if not waiting then waiting = true; ns.Update() end -- runs again after combat
+        return
+    end
+    waiting = false
+    if not bar then MakeBar() end
+    if flyout then flyout:Hide() end
+    local db = ns.db
+    local place, group = ns.Context()
+    local list = {}
+    if db.barShown then
+        for _, entry in ipairs(ns.Steps("bar")) do
+            if ns.ShowsHere(entry, place, group) then
+                local id = ns.ItemFor(entry)
+                if id or not db.barHideEmpty then
+                    list[#list + 1] = { entry = entry, item = id or entry.items[1] }
+                end
+            end
+        end
+    end
+    local size = math.max(16, tonumber(db.barSize) or 32)
+    local perRow = math.max(1, tonumber(db.barPerRow) or 12)
+    local gap = math.max(0, tonumber(db.barSpacing) or 3)
+    local dx = db.barGrowX == "LEFT" and -1 or 1
+    local dy = db.barGrowY == "UP" and 1 or -1
+    local anchor = (dy < 0 and "TOP" or "BOTTOM") .. (dx > 0 and "LEFT" or "RIGHT")
+    for i, e in ipairs(list) do
+        local b = buttons[i] or MakeButton(i)
+        buttons[i] = b
+        b.itemId = e.item
+        b.entry = e.entry
+        b:SetAttribute("item", "item:" .. e.item)
+        b:SetAttribute("target-slot", e.entry.offHand and 17 or 16)
+        b.icon:SetTexture(ItemIcon(e.item))
+        StyleButton(b, size)
+        b:ClearAllPoints()
+        local col, row = (i - 1) % perRow, math.floor((i - 1) / perRow)
+        b:SetPoint(anchor, bar, anchor, dx * col * (size + gap), dy * row * (size + gap))
+        b:Show()
+        Count(b)
+        Cooldown(b)
+    end
+    for i = #list + 1, #buttons do
+        buttons[i].itemId = nil
+        buttons[i]:Hide()
+    end
+    local n = math.max(1, #list)
+    local cols = math.min(n, perRow)
+    local rowsN = math.ceil(n / perRow)
+    bar:SetSize(cols * (size + gap) - gap, rowsN * (size + gap) - gap)
+    bar:SetAlpha(math.max(10, math.min(100, tonumber(db.barAlpha) or 100)) / 100)
+    if not bar.bg then
+        bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+        bar.bg:SetPoint("TOPLEFT", -3, 3)
+        bar.bg:SetPoint("BOTTOMRIGHT", 3, -3)
+        bar.bg:SetColorTexture(0.055, 0.06, 0.065, 0.8)
+    end
+    bar.bg:SetShown(db.barBackdrop and #list > 0)
+    local unlocked = not db.barLocked
+    mover:SetShown(unlocked and db.barShown)
+    bar:SetShown(db.barShown and (#list > 0 or unlocked))
+end

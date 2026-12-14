@@ -1,0 +1,435 @@
+-- Core.lua: the mana steps, saved settings and the OKSMana macro.
+--
+-- A "step" is a set of items that share one cooldown (all mana potions, all mana gems,
+-- the two demonic runes) or an item with a cooldown of its own (Robe of the Archmage).
+-- From each switched-on step the macro takes the best item you have (the first one in
+-- the step's list that is in your bags, or worn for gear), and uses the steps in your
+-- order, one per key press (castsequence) or all at once.
+local ADDON, ns = ...
+
+-- Two macros, each with its own steps: OKSMana and OKSHealth.
+ns.LISTS = {
+    mana = { macro = "OKSMana", field = "steps", label = "Mana" },
+    health = { macro = "OKSHealth", field = "healthSteps", label = "Health" },
+}
+ns.LISTS.bar = { field = "barItems", label = "Bar", isBar = true }
+ns.ORDER = { "mana", "health" }        -- the lists that are macros
+ns.TABS = { "mana", "health", "bar" }  -- the window's tabs
+ns.MACRO = "OKSMana"
+ns.view = "mana" -- the list the window shows and edits
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata)(ADDON, "Version") or "?"
+
+-- Item ids on WoW: Forever, best restore first inside each step.
+ns.DEFAULT_STEPS = {
+    { key = "robe", name = "Robe of the Archmage", on = true,
+      items = { 14152 } },                                   -- 375-625 mana, 5 min, worn
+    { key = "gems", name = "Mana gems", on = true,
+      items = { 8008, 8007, 5513, 5514 } },                   -- Ruby, Citrine, Jade, Agate
+    { key = "potions", name = "Mana potions", on = true,
+      items = { 13444, 18253, 18841, 13443, 288897, 6149, 274935, 3827,
+                3385, 287969, 2455, 287968, 2456 } },
+    { key = "runes", name = "Demonic and Dark Runes", on = true,
+      items = { 12662, 20520 } },                             -- 900-1500 mana, costs health
+}
+
+ns.DEFAULT_HEALTH = {
+    { key = "stones", name = "Healthstones", on = true,
+      items = { 19013, 9421, 19012, 19011, 5510, 19010, 19009, 5509, 19008,
+                19007, 5511, 19006, 19005, 5512, 19004 } },
+    { key = "hpots", name = "Healing potions", on = true,
+      items = { 13446, 18839, 3928, 288896, 274935, 1710, 287977, 268883, 929,
+                268882, 858, 287967, 268881, 118, 287966 } },
+}
+ns.LISTS.mana.defaults = ns.DEFAULT_STEPS
+ns.LISTS.health.defaults = ns.DEFAULT_HEALTH
+
+-- Consumable bar buttons: each one uses the first item of its group you have. hide[key]
+-- = true hides it there (keys in ns.WHERE and ns.GROUPS, Bar.lua). These start raid-only.
+local RAID_ONLY = { world = true, dungeon = true, pvp = true }
+ns.DEFAULT_BAR = {
+    { key = "flask", name = "Flask", on = true, hide = RAID_ONLY,
+      items = { 13512 } },                                    -- Flask of Supreme Power
+    { key = "arcane", name = "Spell power elixir", on = true, hide = RAID_ONLY,
+      items = { 13454, 9155 } },                              -- Greater Arcane, Arcane
+    { key = "frostpower", name = "Frost power elixir", on = true, hide = RAID_ONLY,
+      items = { 17708 } },                                    -- Elixir of Frost Power
+    { key = "mageblood", name = "Mana regen elixir", on = true, hide = RAID_ONLY,
+      items = { 20007 } },                                    -- Mageblood Elixir
+    { key = "food", name = "Food", on = true, hide = RAID_ONLY,
+      items = { 13931, 18254 } },                             -- Nightfin Soup, Runn Tum Tuber Surprise
+}
+ns.LISTS.bar.defaults = ns.DEFAULT_BAR
+
+local DEFAULTS = {
+    mode = "sequence",     -- "sequence": one step per press; "all": every ready step at once
+    skipCooldown = true,   -- leave out steps on cooldown when the macro is rebuilt
+    resetSeconds = 0,      -- castsequence reset timer, 0 = the first step's cooldown
+    minimap = true,
+    barShown = true, barLocked = false, barSize = 32, barPerRow = 12, barHideEmpty = true,
+    barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
+    barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
+    barCdNumbers = true, barTooltips = true,
+    minimapAngle = 215,
+}
+
+local function CopySteps(src)
+    local out = {}
+    for i, s in ipairs(src) do
+        local items = {}
+        for j, id in ipairs(s.items) do items[j] = id end
+        local hide
+        if s.hide then hide = {} for k, v in pairs(s.hide) do hide[k] = v end end
+        out[i] = { key = s.key, name = s.name, on = s.on, smallFirst = s.smallFirst, sumCount = s.sumCount, offHand = s.offHand, buffHide = s.buffHide, buff = s.buff, hide = hide, items = items }
+    end
+    return out
+end
+ns.CopySteps = CopySteps
+
+-- The steps of a list ("mana" or "health"), the shown one by default.
+function ns.Steps(key)
+    return ns.db[ns.LISTS[key or ns.view].field]
+end
+
+function ns.ResetSteps(key)
+    local list = ns.LISTS[key or ns.view]
+    ns.db[list.field] = CopySteps(list.defaults)
+    ns.Changed()
+end
+
+-- API wrappers: Forever has the C_ namespaced calls, older names kept as a fallback.
+local C_Item = C_Item or {}
+local function Count(id)
+    local f = C_Item.GetItemCount or GetItemCount
+    return f and f(id) or 0
+end
+local function Equippable(id)
+    local f = C_Item.IsEquippableItem or IsEquippableItem
+    return f and f(id) and true or false
+end
+local function Equipped(id)
+    local f = C_Item.IsEquippedItem or IsEquippedItem
+    return f and f(id) and true or false
+end
+-- Seconds left on the item's cooldown, 0 when ready or unknown.
+local function CooldownLeft(id)
+    local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    if not f then return 0 end
+    local ok, start, duration = pcall(f, id)
+    if not ok or start == nil or duration == nil then return 0 end
+    if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return 0 end
+    if start <= 0 or duration <= 1.5 then return 0 end -- 1.5 or less is the global cooldown
+    local left = start + duration - GetTime()
+    return left > 0 and left or 0
+end
+ns.CooldownLeft = CooldownLeft
+
+-- Can the macro use this item now? Gear only when worn (/use on gear in the bags would
+-- put it on), everything else when it is in the bags.
+function ns.Have(id)
+    if Equippable(id) then return Equipped(id) end
+    return Count(id) > 0
+end
+
+function ns.Count(id)
+    if Equippable(id) then return Equipped(id) and 1 or 0 end
+    return Count(id)
+end
+
+-- The item a step would use: the first one you have, nil without one.
+-- With step.smallFirst the list is read from the end: the weakest item you have first.
+function ns.BestOf(step)
+    local items = step.items
+    local from, to, by = 1, #items, 1
+    if step.smallFirst then from, to, by = #items, 1, -1 end
+    for i = from, to, by do
+        if ns.Have(items[i]) then return items[i] end
+    end
+end
+
+function ns.ToggleOffHand(index)
+    local step = ns.Steps()[index]
+    if step then step.offHand = not step.offHand; ns.Changed() end
+end
+
+function ns.ToggleBuffHide(index)
+    local step = ns.Steps()[index]
+    if step then step.buffHide = not step.buffHide; ns.Changed() end
+end
+
+-- Buff names or spell IDs to watch; empty = the item's own effect. Turns hiding on.
+function ns.SetBuff(index, text)
+    local step = ns.Steps()[index]
+    if not step then return end
+    text = text and text:match("^%s*(.-)%s*$") or ""
+    step.buff = text ~= "" and text or nil
+    step.buffHide = true
+    ns.Changed()
+end
+
+function ns.ToggleSumCount(index)
+    local step = ns.Steps()[index]
+    if step then step.sumCount = not step.sumCount; ns.Changed() end
+end
+
+function ns.ToggleSmallFirst(index)
+    local step = ns.Steps()[index]
+    if step then step.smallFirst = not step.smallFirst; ns.Changed() end
+end
+
+-- The base cooldown of an item's use effect in seconds, nil when unknown.
+local function BaseCooldown(id)
+    local getSpell = C_Item.GetItemSpell or GetItemSpell
+    if not getSpell then return nil end
+    local _, spellId = getSpell(id)
+    if not spellId or not GetSpellBaseCooldown then return nil end
+    local ms = GetSpellBaseCooldown(spellId)
+    if type(ms) == "number" and not (issecretvalue and issecretvalue(ms)) and ms > 0 then
+        return math.floor(ms / 1000)
+    end
+end
+
+-- The macro's plan: { { step = s, item = id }, ... } in order, and the soonest time a
+-- step that was left out for its cooldown comes back.
+function ns.Plan(key)
+    local plan, soonest = {}, nil
+    for _, step in ipairs(ns.Steps(key)) do
+        if step.on then
+            local id = ns.BestOf(step)
+            if id then
+                local left = ns.db.skipCooldown and CooldownLeft(id) or 0
+                if left > 0 then
+                    soonest = math.min(soonest or left, left)
+                else
+                    plan[#plan + 1] = { step = step, item = id }
+                end
+            end
+        end
+    end
+    return plan, soonest
+end
+
+function ns.BuildMacro(key)
+    local plan, soonest = ns.Plan(key)
+    if #plan == 0 then return "#showtooltip", soonest end
+    local list = {}
+    for i, p in ipairs(plan) do list[i] = "item:" .. p.item end
+    if #list == 1 then return "#showtooltip\n/use " .. list[1], soonest end
+    if ns.db.mode == "all" then
+        return "#showtooltip\n/use " .. table.concat(list, "\n/use "), soonest
+    end
+    local reset = tonumber(ns.db.resetSeconds) or 0
+    if reset <= 0 then reset = BaseCooldown(plan[1].item) or 120 end
+    return "#showtooltip\n/castsequence reset=combat/" .. reset .. " " .. table.concat(list, ", "), soonest
+end
+
+-- Writing the macro ------------------------------------------------------------------
+
+local written = {} -- [macro name] = text last written this session
+local MAX_ACCOUNT = (Constants and Constants.MacroConsts and Constants.MacroConsts.MAX_ACCOUNT_MACROS)
+    or MAX_ACCOUNT_MACROS or 120
+local toldFull = {}
+
+local function WriteMacro(name, text)
+    if GetMacroInfo(name) == nil then
+        if GetNumMacros() >= MAX_ACCOUNT then
+            if not toldFull[name] then
+                toldFull[name] = true
+                print("|cffffd100OKS Mana:|r your general macros are full. Delete one and the " .. name .. " macro will be made.")
+            end
+            return false
+        end
+        CreateMacro(name, "INV_Misc_QuestionMark", text)
+    elseif written[name] ~= text then
+        EditMacro(name, name, nil, text)
+    else
+        return true
+    end
+    written[name] = text
+    return true
+end
+
+local pending, armed, timer = false, false, nil
+
+local function Flush()
+    armed = false
+    if not pending or InCombatLockdown() then return end
+    pending = false
+    local soonest
+    ns.macroText = {}
+    for _, key in ipairs(ns.ORDER) do
+        local text, left = ns.BuildMacro(key)
+        WriteMacro(ns.LISTS[key].macro, text)
+        ns.macroText[key] = text
+        if left then soonest = math.min(soonest or left, left) end
+    end
+    if timer and timer.Cancel then timer:Cancel() end
+    timer = nil
+    if soonest and C_Timer.NewTimer then
+        timer = C_Timer.NewTimer(soonest + 0.2, function() timer = nil; ns.Update() end)
+    end
+    if ns.BarUpdate then ns.BarUpdate() end
+    if ns.RefreshUI then ns.RefreshUI() end
+end
+
+-- The one way to rebuild the macro: once per frame, and after combat when asked in combat.
+function ns.Update()
+    pending = true
+    if armed or InCombatLockdown() then return end
+    armed = true
+    C_Timer.After(0, Flush)
+end
+
+-- Settings changed: rebuild and redraw.
+function ns.Changed()
+    ns.Update()
+    if ns.RefreshUI then ns.RefreshUI() end
+end
+
+function ns.PickupMacro(key)
+    if InCombatLockdown() then return end
+    local name = ns.LISTS[key or ns.view].macro
+    if GetMacroInfo(name) == nil then pending = true; Flush() end
+    if GetMacroInfo(name) then PickupMacro(name) end
+end
+
+-- Editing steps ------------------------------------------------------------------------
+
+function ns.ItemIdFrom(text)
+    if type(text) ~= "string" then return nil end
+    local id = text:match("item:(%d+)") or text:match("^%s*(%d+)%s*$")
+    return tonumber(id)
+end
+
+function ns.AddStep(id)
+    local name = (C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or ("Item " .. id)
+    local hide = ns.LISTS[ns.view].isBar and {} or nil
+    table.insert(ns.Steps(), { key = "custom" .. id .. "_" .. time(), name = name, on = true, hide = hide, items = { id } })
+    ns.Changed()
+end
+
+function ns.AddToStep(index, id)
+    local step = ns.Steps()[index]
+    if not step then return end
+    for _, have in ipairs(step.items) do if have == id then return end end
+    table.insert(step.items, id)
+    ns.Changed()
+end
+
+function ns.RemoveItem(index, pos)
+    local step = ns.Steps()[index]
+    if not step then return end
+    table.remove(step.items, pos)
+    if #step.items == 0 then table.remove(ns.Steps(), index) end
+    ns.Changed()
+end
+
+function ns.MoveItem(index, pos, delta)
+    local items = ns.Steps()[index] and ns.Steps()[index].items
+    local to = pos + delta
+    if not items or to < 1 or to > #items then return end
+    items[pos], items[to] = items[to], items[pos]
+    ns.Changed()
+end
+
+function ns.MoveStep(index, delta)
+    local steps = ns.Steps()
+    local to = index + delta
+    if to < 1 or to > #steps then return end
+    steps[index], steps[to] = steps[to], steps[index]
+    ns.Changed()
+end
+
+function ns.RemoveStep(index)
+    table.remove(ns.Steps(), index)
+    ns.Changed()
+end
+
+function ns.ToggleStep(index)
+    local step = ns.Steps()[index]
+    if step then step.on = not step.on; ns.Changed() end
+end
+
+-- Loading ------------------------------------------------------------------------------
+
+local auraQueued = false
+local f = CreateFrame("Frame")
+f:RegisterEvent("ADDON_LOADED")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function(self, event, arg1)
+    if event == "ADDON_LOADED" then
+        if arg1 ~= ADDON then return end
+        OKSManaDB = OKSManaDB or {}
+        ns.db = OKSManaDB
+        for k, v in pairs(DEFAULTS) do if ns.db[k] == nil then ns.db[k] = v end end
+        for _, list in pairs(ns.LISTS) do
+            if type(ns.db[list.field]) ~= "table" then ns.db[list.field] = CopySteps(list.defaults) end
+        end
+        self:UnregisterEvent("ADDON_LOADED")
+    elseif event == "PLAYER_LOGIN" then
+        if ns.BuildMinimap then ns.BuildMinimap() end
+        for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
+                             "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED",
+                             "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE",
+                             "SPELL_UPDATE_COOLDOWN" }) do
+            self:RegisterEvent(e)
+        end
+        if self.RegisterUnitEvent then self:RegisterUnitEvent("UNIT_AURA", "player") else self:RegisterEvent("UNIT_AURA") end
+        ns.Update()
+    elseif event == "BAG_UPDATE_DELAYED" then
+        if ns.BarCounts then ns.BarCounts() end
+        ns.Update()
+    elseif event == "UNIT_AURA" then
+        -- only matters for bar buttons that hide while buffed; out of combat only
+        if arg1 ~= "player" or InCombatLockdown() or auraQueued then return end
+        local any = false
+        for _, e in ipairs(ns.Steps("bar")) do if e.buffHide then any = true; break end end
+        if not any then return end
+        auraQueued = true
+        C_Timer.After(0.3, function()
+            auraQueued = false
+            if ns.BarUpdate then ns.BarUpdate() end
+            if ns.RefreshUI then ns.RefreshUI() end
+        end)
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        if ns.BarCombatStart then ns.BarCombatStart() end
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        if ns.RefreshUI then ns.RefreshUI() end
+    elseif event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then
+        if ns.BarCooldowns then ns.BarCooldowns() end
+        if event == "BAG_UPDATE_COOLDOWN" and ns.db.skipCooldown and not InCombatLockdown() then ns.Update() end
+    else
+        ns.Update()
+    end
+end)
+
+SLASH_OKSMANA1 = "/oksmana"
+SLASH_OKSMANA2 = "/okm"
+SlashCmdList.OKSMANA = function(msg)
+    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "macro" then
+        ns.Update()
+        for _, key in ipairs(ns.ORDER) do
+            local text = ns.macroText and ns.macroText[key] or "(not built yet)"
+            print("|cffffd100" .. ns.LISTS[key].macro .. ":|r " .. text:gsub("\n", " | "))
+        end
+    elseif msg == "minimap" then
+        if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
+    elseif msg == "reset" then
+        ns.ResetSteps("mana")
+        ns.ResetSteps("health")
+        ns.ResetSteps("bar")
+        print("|cffffd100OKS Mana:|r steps reset to the defaults.")
+    elseif msg == "health" or msg == "bar" then
+        ns.view = msg
+        if ns.Show then ns.Show() end
+    elseif msg == "lock" or msg == "unlock" then
+        ns.db.barLocked = (msg == "lock")
+        ns.Changed()
+    else
+        if ns.Toggle then ns.Toggle() end
+    end
+end
+
+function OKSMana_OnCompartmentClick()
+    if ns.Toggle then ns.Toggle() end
+end

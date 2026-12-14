@@ -1,0 +1,63 @@
+# OKS Mana
+
+## 0.3.7 (2026-12-14)
+
+- Bar rows: "Buff" hides a button while you have its buff. Click: on/off. Right click: type the buff name or spell ID (comma separated); empty = the item's own effect. The row says "buff up" while it is hidden. Out of combat only.
+- Bar: the picker arrow is turned with its own texture coordinates, so Left and Right are no longer stretched.
+
+## 0.3.6 (2026-12-14)
+
+- Bar tab: "Picker opens" chooses where the right-click item picker pops out: Auto (away from the bar's rows), Up, Down, Left or Right.
+- Bar: item tooltips open on the side opposite the picker, so they no longer cover it.
+- Bar: a small arrow on a button means its group has more than one item you can pick; it points where the picker opens.
+
+## 0.3.5 (2026-12-14)
+
+- Bar: the item you pick from the right-click menu is saved even with "cast on key down".
+- Bar: the right-click menu closes when combat starts.
+
+## 0.3.4 (2026-12-14)
+
+- Bar: right click a button to choose another item of its group that you have. Click one
+  to use it; the button keeps using it until you run out. Out of combat only.
+
+## 0.3.3 (2026-12-14)
+
+- Bar: weapon oils, sharpening stones and mage weapon scrolls go on your weapon by
+  themselves, no extra click on the weapon. Each group has a Main hand / Off hand button.
+
+## 0.3.2 (2026-12-14)
+
+- Bar: "Sum" button on each group. Sum: on shows the total of every item in the group,
+  for consumables with the same effect.
+
+## 0.3.1 (2026-12-14)
+
+- Bar: removed the Arena chip, Forever has no arenas.
+
+## 0.3.0 (2026-12-14)
+
+- Consumable bar (Bar tab in /okm). Each button is a group of items (foods, elixirs with
+  the same stat...) and uses the first one you have; Big first / Small first per button.
+- Per button, choose where it shows: World, Dungeon, Raid, BG, Arena, and Solo, Party,
+  Raid group. Starts with raid-only flask, elixirs and food for a mage.
+- Bar style: button size, buttons per row, spacing, grow left or right and up or down,
+  border size and color (black, grey, peach, gold, class), opacity, count text size and
+  font (LibSharedMedia fonts when loaded), cooldown numbers, tooltips, bar background.
+- /okm bar, /okm lock, /okm unlock. The bar changes out of combat only.
+
+## 0.2.0 (2026-12-11)
+
+- New OKSHealth macro with its own steps: healthstones, then healing potions. Mana and
+  Health tabs in the window; each macro is separate.
+- "Big first / Small first" button on each step: use the strongest or the weakest item
+  you have from that step.
+
+## 0.1.0 (2026-12-11)
+
+- First version. Keeps the OKSMana macro: Robe of the Archmage, mana gems, mana potions,
+  Demonic and Dark Runes, in your order.
+- Window to switch steps on or off, reorder them, add any item as a new step or to a step,
+  and remove items. One step per press, or all ready steps at once.
+- Steps on cooldown are left out and come back when ready (out of combat).
+- Round minimap button like the other OKS addons.
