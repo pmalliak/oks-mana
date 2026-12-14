@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.4 (2026-12-14)
+
+- First CurseForge release. No changes in game from 0.4.3.
+
 ## 0.4.3 (2026-12-14)
 
 - Bar: with Tooltips off, the right-click picker shows no tooltips either, and a tooltip left open by something else is closed when you hover a bar button.
