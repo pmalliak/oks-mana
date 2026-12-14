@@ -12,7 +12,7 @@ local BTN = { 0.1, 0.105, 0.115, 1 }
 local BTN_HOVER = { 0.15, 0.155, 0.17, 1 }
 local FONT = STANDARD_TEXT_FONT
 
-local WIDTH, ROW_H, ICON = 420, 50, 20
+local WIDTH, ROW_H, ICON = 480, 50, 20
 
 local win, selected, input = nil, nil, nil
 local rowsBy = {} -- [view] = rows
@@ -122,7 +122,7 @@ local function MakeIcon(row)
 end
 
 local function Chip(r, key, label)
-    local c = Button(r, label, 44, 16, function()
+    local c = Button(r, label, 52, 16, function()
         local entry = ns.Steps()[r.index]
         if not entry then return end
         entry.hide = entry.hide or {}
@@ -203,9 +203,15 @@ local function MakeRow(i, isBar)
         r.buff:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r.buff.label:SetFont(FONT, 10, "")
         r.buff:SetPoint("RIGHT", r.sum, "LEFT", -4, 0)
+        -- bar rows: the state sits on the icon line, the name runs up to the Buff button
         r.state:ClearAllPoints()
-        r.state:SetPoint("RIGHT", r.buff, "LEFT", -6, 0)
+        r.state:SetPoint("BOTTOMRIGHT", -8, 30)
+        r.name:SetPoint("RIGHT", r.buff, "LEFT", -6, 0)
+    else
+        r.name:SetPoint("RIGHT", r.state, "LEFT", -6, 0)
     end
+    r.name:SetJustifyH("LEFT")
+    r.name:SetWordWrap(false)
     r.icons = {}
     r.iconY = 4
     if isBar then
@@ -216,12 +222,12 @@ local function MakeRow(i, isBar)
             for _, kv in ipairs(set) do
                 local c = Chip(r, kv[1], kv[2])
                 c:SetPoint("BOTTOMLEFT", x, 5)
-                x = x + 46
+                x = x + 54
                 r.chips[#r.chips + 1] = c
             end
             x = x + 4
         end
-        r.hand = Button(r, "Main hand", 54, 16, function() ns.ToggleOffHand(r.index) end,
+        r.hand = Button(r, "Main hand", 60, 16, function() ns.ToggleOffHand(r.index) end,
             "Oils, stones and weapon scrolls go on this weapon by themselves. Click for the other hand.")
         r.hand.label:SetFont(FONT, 10, "")
         r.hand:SetPoint("BOTTOMLEFT", x, 5)

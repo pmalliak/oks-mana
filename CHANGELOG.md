@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.4.1 (2026-12-14)
+
+- Window: wider (480). Long names are cut off before the row's buttons instead of running under them.
+- Bar rows: the state ("hidden", "buff up", "none") moved to the icon line, and the show chips and Main hand button are wider, so "Dungeon" and "Raid grp" fit.
+
 ## 0.4.0 (2026-12-14)
 
 - Bar: spells. Add them on the Bar tab with s + spell id, the spell name, shift+click or a drop from the spellbook. Cast by name (highest rank you know), with cooldown swipe and spell tooltip. Groups, show rules, the picker and Buff work for spells too (Buff with no name = the spell's own buff, so Mage Armor or Arcane Intellect hide while they are up).
