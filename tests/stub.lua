@@ -97,3 +97,6 @@ C_Spell = {
 }
 function CreateFont(name) local f = setmetatable({}, {__index=function() return function() end end}); rawset(_G, name, f); return f end
 function IsResting() return RESTING end
+DRIVERS = {}
+function RegisterStateDriver(f, kind, rule) DRIVERS[f] = rule end
+function UnregisterStateDriver(f, kind) DRIVERS[f] = nil end

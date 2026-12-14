@@ -65,7 +65,7 @@ local DEFAULTS = {
     skipCooldown = true,   -- leave out steps on cooldown when the macro is rebuilt
     resetSeconds = 0,      -- castsequence reset timer, 0 = the first step's cooldown
     minimap = true,
-    barShown = true, barLocked = false, barSize = 32, barPerRow = 12, barHideEmpty = true,
+    barShown = true, barLocked = false, barSize = 32, barPerRow = 12, barHideEmpty = true, barHideCombat = false,
     barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
     barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
     barCdNumbers = true, barCdSize = 0, barTooltips = true,

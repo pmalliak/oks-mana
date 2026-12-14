@@ -348,7 +348,7 @@ function ns.RefreshUI()
         preview:SetText(ns.BuildMacro(ns.view) or "")
     end
     if ns.addLabel then ns.addLabel:SetText(isBar and ns.addLabel.bar or ns.addLabel.macro) end
-    local top = isBar and 280 or 170
+    local top = isBar and 304 or 170
     stepsLabel:ClearAllPoints()
     stepsLabel:SetPoint("TOPLEFT", 12, -(top - 18))
     stepsLabel:SetText(isBar and "Bar buttons. Chips: where each one shows (bright = shown)."
@@ -431,7 +431,7 @@ local function Build()
     macroOpts:SetSize(WIDTH, 84)
     barOpts = CreateFrame("Frame", nil, win)
     barOpts:SetPoint("TOPLEFT", 0, -60)
-    barOpts:SetSize(WIDTH, 180)
+    barOpts:SetSize(WIDTH, 204)
 
     local function BarCheck(label, x, y, field)
         local c = Check(barOpts, label, function() ns.db[field] = not ns.db[field]; ns.Changed() end)
@@ -517,6 +517,7 @@ local function Build()
     Cycle("Picker opens", 12, -162, 60, "barFlyDir",
         { { "AUTO", "Auto" }, { "UP", "Up" }, { "DOWN", "Down" }, { "LEFT", "Left" }, { "RIGHT", "Right" } })
     NumBox("Cooldown size (0 = auto)", 180, -162, "barCdSize", 0, 40)
+    BarCheck("Hide in combat", 12, -186, "barHideCombat")
 
     local modeLabel = Text(macroOpts, 12)
     modeLabel:SetPoint("TOPLEFT", 12, -12)
