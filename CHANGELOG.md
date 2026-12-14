@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.6 (2026-12-14)
+
+- Bar: cooldown numbers also set through a font object (SetCountdownFont), so the size and font apply on clients without GetCountdownFontString.
+
 ## 0.4.5 (2026-12-14)
 
 - Bar: cooldown numbers use the bar's font, and "Cooldown size" on the Bar tab sets their size. 0 (the default) grows them with the button size.

@@ -156,6 +156,7 @@ local function FontPath()
     return STANDARD_TEXT_FONT
 end
 
+local cdFont
 local function StyleButton(b, size)
     local db = ns.db
     local edge = math.max(0, math.min(4, tonumber(db.barBorder) or 1))
@@ -170,12 +171,17 @@ local function StyleButton(b, size)
     b.count:SetShown(db.barShowCount)
     if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not db.barCdNumbers) end
     -- cooldown numbers: your font, size from the option (0 = grows with the button)
-    local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
-    if fs and fs.SetFont then
-        local n = tonumber(db.barCdSize) or 0
-        if n <= 0 then n = math.floor(size * 0.45 + 0.5) end
-        fs:SetFont(FontPath(), n, "OUTLINE")
+    local n = tonumber(db.barCdSize) or 0
+    if n <= 0 then n = math.floor(size * 0.45 + 0.5) end
+    if b.cd.SetCountdownFont and CreateFont then
+        -- a font object the cooldown uses for its numbers (how EllesmereUI does it)
+        cdFont = cdFont or CreateFont("OKSManaCdFont")
+        cdFont:SetFont(FontPath(), n, "OUTLINE")
+        cdFont:SetTextColor(1, 1, 1)
+        b.cd:SetCountdownFont("OKSManaCdFont")
     end
+    local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
+    if fs and fs.SetFont then fs:SetFont(FontPath(), n, "OUTLINE") end
 end
 
 local function ItemIcon(id) return ns.IconOf(id) end

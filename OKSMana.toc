@@ -2,7 +2,7 @@
 ## Title: |cffffd100OKS|r Mana
 ## Notes: Customizable OKSMana and OKSHealth macros, plus a consumable bar with item groups and per-button show rules (raid, dungeon, world, BG, solo, party). Made for One Knight Stands.
 ## Author: Panos
-## Version: 0.4.5
+## Version: 0.4.6
 ## SavedVariables: OKSManaDB
 ## IconTexture: Interface\Icons\INV_Potion_76
 ## AddonCompartmentFunc: OKSMana_OnCompartmentClick
