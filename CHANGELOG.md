@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.8 (2026-12-14)
+
+- CurseForge build from the linked GitHub repo. No changes in game from 0.4.7.
+
 ## 0.4.7 (2026-12-14)
 
 - Bar: spell cooldowns show in combat too. The game hides spell cooldown times from addons there, so the bar now uses the game's cooldown duration object. It reads the rank the button really casts, and the global cooldown doesn't flash the swipe.
