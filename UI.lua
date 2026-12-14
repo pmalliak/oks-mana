@@ -87,16 +87,8 @@ local function Check(parent, label, onClick)
     return b
 end
 
-local function ItemName(id)
-    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
-    if not name and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
-    return name or ("item " .. id)
-end
-
-local function ItemIcon(id)
-    local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))
-    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
-end
+local function ItemName(id) return ns.NameOf(id) end
+local function ItemIcon(id) return ns.IconOf(id) end
 
 -- One item icon inside a step row.
 local function MakeIcon(row)
@@ -112,7 +104,7 @@ local function MakeIcon(row)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) else GameTooltip:SetHyperlink("item:" .. self.id) end
+        ns.TipFor(self.id)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Shift+click: try it earlier in this step", 0.6, 0.6, 0.6)
         GameTooltip:AddLine("Ctrl+click: try it later", 0.6, 0.6, 0.6)
@@ -265,7 +257,12 @@ local function RefreshRows()
         r.name:SetText(step.name or "?")
         r.order.label:SetText(step.smallFirst and "Small first" or "Big first")
         r.order:SetShown(#step.items > 1)
-        if r.hand then r.hand.label:SetText(step.offHand and "Off hand" or "Main hand") end
+        if r.hand then
+            r.hand.label:SetText(step.offHand and "Off hand" or "Main hand")
+            local items = false
+            for _, id in ipairs(step.items) do if not ns.IsSpell(id) then items = true end end
+            r.hand:SetShown(items)
+        end
         if r.buff then r.buff:SetOn(step.buffHide) end
         if r.sum then
             r.sum.label:SetText(step.sumCount and "Sum: on" or "Sum: off")
@@ -344,6 +341,7 @@ function ns.RefreshUI()
         pvLabel:SetText("Macro right now (rebuilt out of combat):")
         preview:SetText(ns.BuildMacro(ns.view) or "")
     end
+    if ns.addLabel then ns.addLabel:SetText(isBar and ns.addLabel.bar or ns.addLabel.macro) end
     local top = isBar and 280 or 170
     stepsLabel:ClearAllPoints()
     stepsLabel:SetPoint("TOPLEFT", 12, -(top - 18))
@@ -357,7 +355,11 @@ end
 local function AddFromInput(toStep)
     local id = ns.ItemIdFrom(input:GetText())
     if not id then
-        print("|cffffd100OKS Mana:|r type an item id, shift+click an item, or drop one on the box.")
+        print("|cffffd100OKS Mana:|r type an item id, shift+click an item or spell, or drop one on the box.")
+        return
+    end
+    if ns.IsSpell(id) and not ns.LISTS[ns.view].isBar then
+        print("|cffffd100OKS Mana:|r spells go on the Bar tab; the macros use items only.")
         return
     end
     if toStep then
@@ -555,6 +557,9 @@ local function Build()
     local addLabel = Text(win, 12)
     addLabel:SetPoint("TOPLEFT", listHolder, "BOTTOMLEFT", 0, -8)
     addLabel:SetText("Add an item (id, shift+click, or drop it here):")
+    addLabel.bar = "Add an item or spell (id, s+spell id, spell name, shift+click, or drop):"
+    addLabel.macro = "Add an item (id, shift+click, or drop it here):"
+    ns.addLabel = addLabel
     input = CreateFrame("EditBox", "OKSManaInput", win, TEMPLATE)
     input:SetSize(WIDTH - 24, 22)
     input:SetPoint("TOPLEFT", addLabel, "BOTTOMLEFT", 0, -4)
@@ -565,9 +570,12 @@ local function Build()
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     input:SetScript("OnEnterPressed", function() AddFromInput(false) end)
     local function Drop(self)
-        local kind, id = GetCursorInfo()
+        local kind, id, _, spellId = GetCursorInfo()
         if kind == "item" and id then
             input:SetText(tostring(id))
+            ClearCursor()
+        elseif kind == "spell" and (spellId or id) then
+            input:SetText("s" .. tostring(spellId or id))
             ClearCursor()
         end
     end
@@ -601,7 +609,7 @@ if hooksecurefunc and ChatEdit_InsertLink then
     hooksecurefunc("ChatEdit_InsertLink", function(link)
         if input and input:HasFocus() and type(link) == "string" then
             local id = ns.ItemIdFrom(link)
-            if id then input:SetText(tostring(id)) end
+            if id then input:SetText(ns.IsSpell(id) and ("s" .. -id) or tostring(id)) end
         end
     end)
 end

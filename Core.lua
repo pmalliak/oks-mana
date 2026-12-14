@@ -112,6 +112,7 @@ local function Equipped(id)
 end
 -- Seconds left on the item's cooldown, 0 when ready or unknown.
 local function CooldownLeft(id)
+    if type(id) == "number" and id < 0 then return 0 end
     local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
     if not f then return 0 end
     local ok, start, duration = pcall(f, id)
@@ -123,14 +124,64 @@ local function CooldownLeft(id)
 end
 ns.CooldownLeft = CooldownLeft
 
+-- Spells (bar only) are stored as negative numbers: -133 is spell 133.
+function ns.IsSpell(id) return type(id) == "number" and id < 0 end
+
+local function SpellKnown(sid)
+    if C_SpellBook and C_SpellBook.IsSpellKnown then
+        local ok, known = pcall(C_SpellBook.IsSpellKnown, sid)
+        if ok and known then return true end
+    end
+    if IsPlayerSpell and IsPlayerSpell(sid) then return true end
+    if IsSpellKnown and IsSpellKnown(sid) then return true end
+    return false
+end
+
+function ns.SpellName(sid)
+    if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(sid) end
+    if GetSpellInfo then return (GetSpellInfo(sid)) end
+end
+
+-- Name and icon of an item or a spell.
+function ns.NameOf(id)
+    if ns.IsSpell(id) then return ns.SpellName(-id) or ("spell " .. -id) end
+    local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    if not name and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+    return name or ("item " .. id)
+end
+
+function ns.IconOf(id)
+    local icon
+    if ns.IsSpell(id) then
+        icon = (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(-id))
+            or (GetSpellTexture and GetSpellTexture(-id))
+    else
+        icon = (C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))
+    end
+    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+-- Item or spell tooltip on the GameTooltip.
+function ns.TipFor(id)
+    if ns.IsSpell(id) then
+        if GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(-id) else GameTooltip:SetHyperlink("spell:" .. -id) end
+    elseif GameTooltip.SetItemByID then
+        GameTooltip:SetItemByID(id)
+    else
+        GameTooltip:SetHyperlink("item:" .. id)
+    end
+end
+
 -- Can the macro use this item now? Gear only when worn (/use on gear in the bags would
--- put it on), everything else when it is in the bags.
+-- put it on), everything else when it is in the bags. Spells: when you know them.
 function ns.Have(id)
+    if ns.IsSpell(id) then return SpellKnown(-id) end
     if Equippable(id) then return Equipped(id) end
     return Count(id) > 0
 end
 
 function ns.Count(id)
+    if ns.IsSpell(id) then return SpellKnown(-id) and 1 or 0 end
     if Equippable(id) then return Equipped(id) and 1 or 0 end
     return Count(id)
 end
@@ -294,14 +345,24 @@ end
 
 -- Editing steps ------------------------------------------------------------------------
 
+-- An item id (positive) or a spell (negative) from what was typed, linked or dropped:
+-- "12345", an item link, a spell link, "s12345", or the name of a spell you know.
 function ns.ItemIdFrom(text)
     if type(text) ~= "string" then return nil end
+    local sid = text:match("spell:(%d+)") or text:match("^%s*[sS](%d+)%s*$")
+    if sid then return -tonumber(sid) end
     local id = text:match("item:(%d+)") or text:match("^%s*(%d+)%s*$")
-    return tonumber(id)
+    if id then return tonumber(id) end
+    local name = text:match("^%s*(.-)%s*$")
+    if name ~= "" and C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, name)
+        if ok and type(info) == "table" and info.spellID then return -info.spellID end
+    end
+    return nil
 end
 
 function ns.AddStep(id)
-    local name = (C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or ("Item " .. id)
+    local name = ns.NameOf(id)
     local hide = ns.LISTS[ns.view].isBar and {} or nil
     table.insert(ns.Steps(), { key = "custom" .. id .. "_" .. time(), name = name, on = true, hide = hide, items = { id } })
     ns.Changed()
@@ -370,7 +431,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
                              "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED",
                              "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE",
-                             "SPELL_UPDATE_COOLDOWN" }) do
+                             "SPELL_UPDATE_COOLDOWN", "SPELLS_CHANGED" }) do
             self:RegisterEvent(e)
         end
         if self.RegisterUnitEvent then self:RegisterUnitEvent("UNIT_AURA", "player") else self:RegisterEvent("UNIT_AURA") end
@@ -387,8 +448,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         auraQueued = true
         C_Timer.After(0.3, function()
             auraQueued = false
-            if ns.BarUpdate then ns.BarUpdate() end
-            if ns.RefreshUI then ns.RefreshUI() end
+            if not InCombatLockdown() and ns.BarAuraChanged then ns.BarAuraChanged() end
         end)
     elseif event == "PLAYER_REGEN_DISABLED" then
         if ns.BarCombatStart then ns.BarCombatStart() end

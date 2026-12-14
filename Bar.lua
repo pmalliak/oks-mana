@@ -31,6 +31,7 @@ end
 -- out of combat anyway.
 
 local function ItemSpell(id)
+    if ns.IsSpell(id) then return ns.SpellName(-id), -id end
     local f = (C_Item and C_Item.GetItemSpell) or GetItemSpell
     if not f then return end
     local ok, name, sid = pcall(f, id)
@@ -97,6 +98,7 @@ function ns.ShowsHere(entry, place, group)
 end
 
 local bar, mover, flyout
+local auraWaiting = false -- a buff changed while the picker was open
 local buttons = {}
 local flyButtons = {}
 
@@ -169,9 +171,22 @@ local function StyleButton(b, size)
     if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not db.barCdNumbers) end
 end
 
-local function ItemIcon(id)
-    local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))
-    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+local function ItemIcon(id) return ns.IconOf(id) end
+
+-- Point a secure button at an item (used on the chosen weapon when it asks for one)
+-- or at a spell (cast by name, so the highest rank you know).
+local function SetAction(b, id, offHand)
+    if ns.IsSpell(id) then
+        b:SetAttribute("type", "spell")
+        b:SetAttribute("spell", ns.SpellName(-id) or -id)
+        b:SetAttribute("item", nil)
+        b:SetAttribute("target-slot", nil)
+    else
+        b:SetAttribute("type", "item")
+        b:SetAttribute("spell", nil)
+        b:SetAttribute("item", "item:" .. id)
+        b:SetAttribute("target-slot", offHand and 17 or 16)
+    end
 end
 
 local function SavePosition()
@@ -267,7 +282,7 @@ local function MakeButton(i)
     b:SetScript("OnEnter", function(self)
         if not self.itemId or not ns.db.barTooltips then return end
         TipOwner(self)
-        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemId) else GameTooltip:SetHyperlink("item:" .. self.itemId) end
+        ns.TipFor(self.itemId)
         if self.entry and #self.entry.items > 1 then
             GameTooltip:AddLine("Right click: choose another one of this group", 0.6, 0.6, 0.6)
         end
@@ -301,7 +316,7 @@ local function MakeFlyButton(i)
     end)
     b:SetScript("OnEnter", function(self)
         TipOwner(self)
-        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemId) else GameTooltip:SetHyperlink("item:" .. self.itemId) end
+        ns.TipFor(self.itemId)
         GameTooltip:AddLine("Click: use it, and keep using this one", 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
@@ -315,6 +330,12 @@ function ns.ToggleFlyout(owner)
         flyout = CreateFrame("Frame", "OKSManaFlyout", UIParent)
         flyout:SetFrameStrata("DIALOG")
         flyout:Hide()
+        flyout:SetScript("OnHide", function()
+            if auraWaiting then
+                auraWaiting = false
+                C_Timer.After(0, function() ns.BarUpdate(); if ns.RefreshUI then ns.RefreshUI() end end)
+            end
+        end)
     end
     if flyout:IsShown() and flyout.owner == owner then flyout:Hide(); return end
     local entry = owner.entry
@@ -332,8 +353,7 @@ function ns.ToggleFlyout(owner)
         local b = flyButtons[i] or MakeFlyButton(i)
         flyButtons[i] = b
         b.itemId, b.entry = id, entry
-        b:SetAttribute("item", "item:" .. id)
-        b:SetAttribute("target-slot", entry.offHand and 17 or 16)
+        SetAction(b, id, entry.offHand)
         b:SetSize(size, size)
         local edge = math.max(0, math.min(4, tonumber(ns.db.barBorder) or 1))
         b.icon:ClearAllPoints()
@@ -360,6 +380,18 @@ end
 
 local function Cooldown(b)
     if not b.itemId then return end
+    if ns.IsSpell(b.itemId) then
+        local start, duration
+        if C_Spell and C_Spell.GetSpellCooldown then
+            local ok, info = pcall(C_Spell.GetSpellCooldown, -b.itemId)
+            if ok and type(info) == "table" then start, duration = info.startTime, info.duration end
+        elseif GetSpellCooldown then
+            local ok, s, d = pcall(GetSpellCooldown, -b.itemId)
+            if ok then start, duration = s, d end
+        end
+        if start then pcall(b.cd.SetCooldown, b.cd, start, duration) end
+        return
+    end
     local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
     if not f then return end
     local ok, start, duration, enable = pcall(f, b.itemId)
@@ -416,6 +448,13 @@ local function Count(b)
 end
 
 -- Cooldown swipes and counts change any time, also in combat (no protected calls).
+-- A buff changed (out of combat): redraw, unless the picker is open; then when it closes.
+function ns.BarAuraChanged()
+    if flyout and flyout:IsShown() then auraWaiting = true; return end
+    ns.BarUpdate()
+    if ns.RefreshUI then ns.RefreshUI() end
+end
+
 -- Called on PLAYER_REGEN_DISABLED, just before combat lockdown starts.
 function ns.BarCombatStart()
     if flyout and flyout:IsShown() then flyout:Hide() end
@@ -463,8 +502,7 @@ function ns.BarUpdate()
         buttons[i] = b
         b.itemId = e.item
         b.entry = e.entry
-        b:SetAttribute("item", "item:" .. e.item)
-        b:SetAttribute("target-slot", e.entry.offHand and 17 or 16)
+        SetAction(b, e.item, e.entry.offHand)
         b.icon:SetTexture(ItemIcon(e.item))
         StyleButton(b, size)
         b:ClearAllPoints()

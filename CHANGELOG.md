@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.4.0 (2026-12-14)
+
+- Bar: spells. Add them on the Bar tab with s + spell id, the spell name, shift+click or a drop from the spellbook. Cast by name (highest rank you know), with cooldown swipe and spell tooltip. Groups, show rules, the picker and Buff work for spells too (Buff with no name = the spell's own buff, so Mage Armor or Arcane Intellect hide while they are up).
+- Bar: a buff change no longer closes the picker while you are choosing; the bar redraws when it closes.
+
 ## 0.3.7 (2026-12-14)
 
 - Bar rows: "Buff" hides a button while you have its buff. Click: on/off. Right click: type the buff name or spell ID (comma separated); empty = the item's own effect. The row says "buff up" while it is hidden. Out of combat only.
