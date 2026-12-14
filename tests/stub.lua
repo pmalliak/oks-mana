@@ -95,3 +95,4 @@ C_Spell = {
   GetSpellCooldown = function(s) return { startTime = 0, duration = 0 } end,
   GetSpellInfo = function(n) for id, name in pairs(SPELLNAMES) do if name == n and KNOWN[id] then return { spellID = id, name = name } end end end,
 }
+function CreateFont(name) local f = setmetatable({}, {__index=function() return function() end end}); rawset(_G, name, f); return f end
