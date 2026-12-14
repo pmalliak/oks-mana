@@ -12,7 +12,7 @@ local BTN = { 0.1, 0.105, 0.115, 1 }
 local BTN_HOVER = { 0.15, 0.155, 0.17, 1 }
 local FONT = STANDARD_TEXT_FONT
 
-local WIDTH, ROW_H, ICON = 480, 50, 20
+local WIDTH, ROW_H, ICON = 500, 50, 20
 
 local win, selected, input = nil, nil, nil
 local rowsBy = {} -- [view] = rows
@@ -122,7 +122,7 @@ local function MakeIcon(row)
 end
 
 local function Chip(r, key, label)
-    local c = Button(r, label, 52, 16, function()
+    local c = Button(r, label, 50, 16, function()
         local entry = ns.Steps()[r.index]
         if not entry then return end
         entry.hide = entry.hide or {}
@@ -222,13 +222,13 @@ local function MakeRow(i, isBar)
             for _, kv in ipairs(set) do
                 local c = Chip(r, kv[1], kv[2])
                 c:SetPoint("BOTTOMLEFT", x, 5)
-                x = x + 54
+                x = x + 52
                 r.chips[#r.chips + 1] = c
             end
             x = x + 4
         end
-        r.hand = Button(r, "Main hand", 60, 16, function() ns.ToggleOffHand(r.index) end,
-            "Oils, stones and weapon scrolls go on this weapon by themselves. Click for the other hand.")
+        r.hand = Button(r, "Main", 44, 16, function() ns.ToggleOffHand(r.index) end,
+            "Main hand or Off hand. Oils, stones and weapon scrolls go on this weapon by themselves. Click for the other hand.")
         r.hand.label:SetFont(FONT, 10, "")
         r.hand:SetPoint("BOTTOMLEFT", x, 5)
     end
@@ -264,7 +264,7 @@ local function RefreshRows()
         r.order.label:SetText(step.smallFirst and "Small first" or "Big first")
         r.order:SetShown(#step.items > 1)
         if r.hand then
-            r.hand.label:SetText(step.offHand and "Off hand" or "Main hand")
+            r.hand.label:SetText(step.offHand and "Off" or "Main")
             local items = false
             for _, id in ipairs(step.items) do if not ns.IsSpell(id) then items = true end end
             r.hand:SetShown(items)

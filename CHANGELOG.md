@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.9 (2026-12-14)
+
+- Bar: new "Rest" place chip: resting outside instances (towns, inns) is separate from World. Buttons you had hidden in the World start hidden in Rest too. The weapon button now reads Main / Off.
+
 ## 0.4.8 (2026-12-14)
 
 - CurseForge build from the linked GitHub repo. No changes in game from 0.4.7.

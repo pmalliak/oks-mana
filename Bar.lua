@@ -5,7 +5,8 @@
 -- Buttons can only change out of combat; changes asked for in combat wait for it to end.
 local ADDON, ns = ...
 
-ns.WHERE = { { "world", "World" }, { "dungeon", "Dungeon" }, { "raid", "Raid" },
+-- "rest" = resting outside instances (cities, inns); "world" = the rest of the world.
+ns.WHERE = { { "world", "World" }, { "rest", "Rest" }, { "dungeon", "Dungeon" }, { "raid", "Raid" },
              { "pvp", "BG" } } -- Forever has no arenas
 ns.GROUPS = { { "solo", "Solo" }, { "party", "Party" }, { "raidgroup", "Raid grp" } }
 
@@ -17,6 +18,8 @@ function ns.Context()
         if kind == "raid" then place = "raid"
         elseif kind == "pvp" or kind == "arena" then place = "pvp"
         elseif kind == "party" or kind == "scenario" then place = "dungeon" end
+    elseif IsResting and IsResting() then
+        place = "rest"
     end
     local group = "solo"
     if IsInRaid and IsInRaid() then group = "raidgroup"
