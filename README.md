@@ -22,6 +22,12 @@ have, and you choose where it shows: World, Dungeon, Raid, BG, Solo, Party or Ra
 group. Its look is yours too: size, per row, spacing, growth direction, border, opacity,
 count font and size, cooldown numbers, tooltips and background. Unlock it to move it.
 
+Spells go on the bar too (Bar tab only): type `s` and the spell id, the spell's name,
+shift+click it or drop it from your spellbook. They are cast by name, so you get your
+highest rank. Right click a button to pick another item or spell of its group (a small
+arrow shows when there is one), and the "Buff" button on a row hides it while you have
+its buff (the item's or spell's own effect, or a buff name you type).
+
 Everything is yours to change: switch steps off, move them up or down, add any item
 (a trinket, another potion) as a new step or to an existing step, or remove items.
 Steps on cooldown are left out when the macro is rebuilt, and it comes back once ready.
@@ -31,3 +37,10 @@ Commands: `/oksmana` or `/okm` opens the window, `/okm macro` prints the macro,
 `/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button.
 
 Macros can't be changed in combat, so the macro is rebuilt as soon as combat ends.
+
+## Development
+
+Tests run the addon in a stubbed WoW API with Lua 5.1: `pip install lupa`, then
+`python3 tests/run.py`. Releases: put a new `## X.Y.Z` heading at the top of
+CHANGELOG.md and the same version in OKSMana.toc, then merge to main; the Tag release
+workflow tags `vX.Y.Z` for the CurseForge packager.

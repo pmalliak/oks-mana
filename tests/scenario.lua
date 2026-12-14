@@ -1,0 +1,184 @@
+EDITS = EDITS or 0
+local ns = NS
+local function eq(a, b, msg) if a ~= b then error((msg or "") .. "\nexpected: " .. tostring(b) .. "\n     got: " .. tostring(a), 2) end end
+Fire("ADDON_LOADED", "OKSMana")
+Fire("PLAYER_LOGIN")
+RunTimers()
+eq(MACROS.OKSMana, "#showtooltip", "empty bags"); eq(MACROS.OKSHealth, "#showtooltip")
+-- robe in bags only: not used (would equip it)
+BAGS[14152] = 1; BAGS[13444] = 3; BAGS[8008] = 1; BAGS[8007] = 1; BAGS[12662] = 2
+Fire("BAG_UPDATE_DELAYED"); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/120 item:8008, item:13444, item:12662", "robe in bags")
+EQUIPPED[14152] = true; BAGS[14152] = nil
+Fire("PLAYER_EQUIPMENT_CHANGED"); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/300 item:14152, item:8008, item:13444, item:12662", "robe worn")
+-- robe on cooldown: left out, timer set
+CD[14152] = { NOW - 10, 300 }
+Fire("BAG_UPDATE_COOLDOWN"); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/120 item:8008, item:13444, item:12662", "robe cd")
+assert(LASTTIMER and math.abs(LASTTIMER.d - 290.2) < 0.01, "timer")
+CD[14152] = nil
+-- in combat: no edit until regen
+COMBAT = true; local before = EDITS
+Fire("BAG_UPDATE_DELAYED"); RunTimers(); eq(EDITS, before, "no edit in combat")
+COMBAT = false; Fire("PLAYER_REGEN_ENABLED"); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/300 item:14152, item:8008, item:13444, item:12662")
+-- all mode
+ns.db.mode = "all"; ns.Changed(); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/use item:8008\n/use item:13444\n/use item:12662")
+ns.db.mode = "sequence"
+-- reorder, disable, custom reset
+ns.MoveStep(4, -1); ns.MoveStep(3, -1); ns.MoveStep(2, -1); ns.ToggleStep(3); ns.db.resetSeconds = 60; ns.Changed(); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:12662, item:14152, item:13444")
+-- custom step and item add/remove
+BAGS[99999] = 1; ns.AddStep(99999); RunTimers()
+assert(MACROS.OKSMana:find("item:99999$"), MACROS.OKSMana)
+ns.AddToStep(1, 20520); eq(#ns.Steps()[1].items, 2, "no dup"); ns.AddToStep(1, 99998); eq(#ns.Steps()[1].items, 3)
+ns.RemoveItem(5, 1); eq(#ns.Steps(), 4, "empty step removed")
+eq(ns.ItemIdFrom("|cffffffff|Hitem:14152::::|h[Robe]|h|r"), 14152); eq(ns.ItemIdFrom(" 123 "), 123)
+-- secret cooldown ignored
+issecretvalue = function(v) return v == "S" end
+C_Container.GetItemCooldown = function() return "S", "S", 1 end
+ns.ResetSteps(); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:8008, item:13444, item:12662")
+-- UI builds and refreshes
+SlashCmdList.OKSMANA(""); assert(OKSManaFrame:IsShown())
+ns.RefreshUI()
+SlashCmdList.OKSMANA("macro")
+-- macros full
+MACROS = {}; NMACROS = 120; ns.Changed(); RunTimers(); eq(MACROS.OKSMana, nil)
+
+-- health macro, separate
+MACROS = {}; NMACROS = 0
+BAGS[19013] = 1; BAGS[13446] = 2; BAGS[118] = 5
+ns.Changed(); RunTimers()
+eq(MACROS.OKSHealth, "#showtooltip\n/castsequence reset=combat/60 item:19013, item:13446")
+-- small first on potions
+ns.view = "health"; ns.ToggleSmallFirst(2); RunTimers()
+eq(MACROS.OKSHealth, "#showtooltip\n/castsequence reset=combat/60 item:19013, item:118")
+ns.view = "mana"; BAGS[2455] = 4; ns.ToggleSmallFirst(3); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:8008, item:2455, item:12662")
+ns.ToggleSmallFirst(2); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:8007, item:2455, item:12662")
+-- reorder: potion before gem
+ns.MoveStep(3, -1); RunTimers()
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:2455, item:8007, item:12662")
+ns.ResetSteps("mana"); RunTimers(); eq(ns.Steps("mana")[2].smallFirst, nil)
+ns.ResetSteps("health"); eq(ns.Steps("health")[2].smallFirst, nil)
+SlashCmdList.OKSMANA("health"); eq(ns.view, "health"); ns.RefreshUI()
+SlashCmdList.OKSMANA("macro")
+print("scenario done")
+-- consumable bar
+local function shownItems()
+  local out = {}
+  for i = 1, 20 do local b = _G["OKSManaBarButton" .. i]; if b and b:IsShown() then out[#out+1] = b:GetAttribute("item") end end
+  return table.concat(out, ",")
+end
+MACROS = {}; NMACROS = 0
+ns.ResetSteps("bar"); BAGS[13512] = 1; BAGS[9155] = 3; BAGS[13454] = 1; BAGS[18254] = 2
+RunTimers(); eq(shownItems(), "", "world: raid-only buttons hidden")
+INSTANCE = { true, "raid" }; GROUP = "raid"; Fire("ZONE_CHANGED_NEW_AREA"); RunTimers()
+eq(shownItems(), "item:13512,item:13454,item:18254", "raid")
+eq(OKSManaBar:IsShown(), true)
+-- group order small first, hide empty off
+ns.view = "bar"; ns.ToggleSmallFirst(2); ns.db.barHideEmpty = false; ns.Changed(); RunTimers()
+eq(shownItems(), "item:13512,item:9155,item:17708,item:20007,item:18254")
+-- hide flask in raid
+ns.Steps("bar")[1].hide.raid = true; ns.Changed(); RunTimers()
+eq(shownItems(), "item:9155,item:17708,item:20007,item:18254")
+-- combat: no change until it ends
+COMBAT = true; ns.Steps("bar")[1].hide.raid = nil; ns.Changed(); RunTimers()
+eq(shownItems(), "item:9155,item:17708,item:20007,item:18254", "combat waits")
+ns.BarCooldowns(); ns.BarCounts()
+COMBAT = false; Fire("PLAYER_REGEN_ENABLED"); RunTimers()
+eq(shownItems(), "item:13512,item:9155,item:17708,item:20007,item:18254", "after combat")
+-- new custom button shows everywhere
+BAGS[777] = 1; ns.AddStep(777); RunTimers()
+assert(shownItems():find("item:777$"), shownItems())
+INSTANCE = { false, "none" }; GROUP = "solo"; ns.db.barHideEmpty = true; Fire("ZONE_CHANGED_NEW_AREA"); RunTimers()
+eq(shownItems(), "item:777", "world solo")
+-- style options apply without errors
+ns.db.barGrowX = "LEFT"; ns.db.barGrowY = "UP"; ns.db.barBorderColor = "class"; ns.db.barBackdrop = true; ns.db.barBorder = 0; ns.Changed(); RunTimers()
+SlashCmdList.OKSMANA("bar"); ns.RefreshUI()
+SlashCmdList.OKSMANA("lock"); RunTimers(); eq(ns.db.barLocked, true)
+local names = ns.FontNames(); eq(names[1], "Default")
+print("bar done")
+-- summed count
+ns.view = "bar"; INSTANCE = { true, "raid" }; GROUP = "raid"; ns.ResetSteps("bar"); RunTimers()
+BAGS[13931] = 3; BAGS[18254] = 2; ns.Changed(); RunTimers()
+local function foodBtn() for i = 1, 20 do local b = _G["OKSManaBarButton" .. i]; if b and b:IsShown() and b:GetAttribute("item") == "item:13931" then return b end end end
+eq(foodBtn().count._text, 3)
+ns.ToggleSumCount(5); RunTimers(); eq(foodBtn().count._text, 5)
+ns.RefreshUI()
+print("sum done")
+-- weapon target slot
+local fb = foodBtn(); eq(fb:GetAttribute("target-slot"), 16)
+ns.ToggleOffHand(5); RunTimers(); eq(foodBtn():GetAttribute("target-slot"), 17)
+ns.RefreshUI()
+print("hand done")
+-- flyout: pick another food
+ns.ToggleOffHand(5); RunTimers()
+local fb2 = foodBtn(); eq(fb2:GetAttribute("type2"), "macro")
+fb2._hooks.PostClick(fb2, "RightButton", false)
+eq(OKSManaFlyout:IsShown(), true); eq(OKSManaFlyButton1:GetAttribute("item"), "item:18254")
+OKSManaFlyButton1._hooks.PostClick(OKSManaFlyButton1, "LeftButton", false); RunTimers()
+eq(ns.Steps("bar")[5].pick, 18254)
+local found
+for i = 1, 20 do local b = _G["OKSManaBarButton" .. i]; if b and b:IsShown() and b:GetAttribute("item") == "item:18254" then found = b end end
+assert(found, "bar now uses the picked food")
+BAGS[18254] = nil; ns.Changed(); RunTimers(); assert(foodBtn(), "falls back when the pick runs out")
+COMBAT = true; foodBtn()._hooks.PostClick(foodBtn(), "RightButton", false); COMBAT = false
+print("flyout done")
+-- picker direction + tooltip opposite
+local fb3 = foodBtn()
+for _, d in ipairs({ "UP", "DOWN", "LEFT", "RIGHT", "AUTO" }) do
+    ns.db.barFlyDir = d
+    eq(ns.FlyDir() ~= "AUTO", true)
+    fb3:GetScript("OnEnter")(fb3)
+end
+print("flydir done")
+-- "more" arrow: shown when the group has another owned item
+ns.Steps("bar")[5].pick = nil; BAGS[18254] = 3; ns.Changed(); RunTimers()
+local fb4 = foodBtn(); eq(fb4.more:IsShown(), true)
+BAGS[18254] = nil; ns.Changed(); RunTimers()
+eq(foodBtn().more:IsShown(), false)
+print("marker done")
+-- hide while buffed (item's own effect, then a typed name)
+ns.Steps("bar")[5].pick = nil; BAGS[13931] = 3; ns.Changed(); RunTimers()
+ns.ToggleBuffHide(5); RunTimers(); assert(foodBtn(), "no buff yet: shown")
+AURAS = { { name = "spell", spellId = 113931 } }; ns.Changed(); RunTimers()
+assert(not foodBtn(), "own effect up: hidden")
+AURAS = {}; ns.Changed(); RunTimers(); assert(foodBtn())
+ns.SetBuff(5, " Magical Awareness "); eq(ns.Steps("bar")[5].buff, "Magical Awareness")
+AURAS = { { name = "Magical Awareness", spellId = 1 } }; ns.Changed(); RunTimers()
+assert(not foodBtn(), "typed buff up: hidden")
+ns.RefreshUI()
+ns.AskBuff(5); eq(POPUP.data.text, "Magical Awareness")
+StaticPopupDialogs.OKSMANA_BUFF.OnAccept({ editBox = { GetText = function() return "" end } }, POPUP.data)
+eq(ns.Steps("bar")[5].buff, nil); eq(ns.Steps("bar")[5].buffHide, true)
+ns.ToggleBuffHide(5); AURAS = {}; RunTimers()
+print("buff done")
+-- spells on the bar
+eq(ns.ItemIdFrom("s6117"), -6117); eq(ns.ItemIdFrom("|Hspell:1459|h[x]|h"), -1459); eq(ns.ItemIdFrom("12345"), 12345)
+KNOWN[6117] = true; eq(ns.ItemIdFrom("Mage Armor"), -6117); eq(ns.ItemIdFrom("Nope"), nil)
+ns.view = "mana"; local nMana = #ns.Steps("mana")
+ns.view = "bar"; local nBar = #ns.Steps("bar")
+ns.AddStep(-6117); RunTimers()
+local armor = ns.Steps("bar")[nBar + 1]; eq(armor.name, "Mage Armor")
+local function spellBtn(name) for i = 1, 30 do local b = _G["OKSManaBarButton" .. i]; if b and b:IsShown() and b:GetAttribute("spell") == name then return b end end end
+local sb = spellBtn("Mage Armor"); assert(sb, "spell button shown")
+eq(sb:GetAttribute("type"), "spell"); eq(sb:GetAttribute("item"), nil); eq(sb:GetAttribute("target-slot"), nil)
+sb:GetScript("OnEnter")(sb)
+-- group: two ranks, only the known one is used; picker offers the other once known
+ns.AddStep(-1459); local ai = #ns.Steps("bar"); ns.AddToStep(ai, -10157); RunTimers()
+assert(not spellBtn("Arcane Intellect"), "unknown spells hide (hide empty)")
+KNOWN[10157] = true; ns.Changed(); RunTimers(); assert(spellBtn("Arcane Intellect"))
+-- buff hide with the spell's own effect
+ns.ToggleBuffHide(nBar + 1); AURAS = { { name = "Mage Armor", spellId = 6117 } }; ns.Changed(); RunTimers()
+assert(not spellBtn("Mage Armor"), "own buff up: hidden")
+AURAS = {}; ns.Changed(); RunTimers(); assert(spellBtn("Mage Armor"))
+ns.RefreshUI()
+-- a spell can't go into a macro list
+ns.view = "mana"; ns.RefreshUI(); eq(#ns.Steps("mana"), nMana)
+ns.view = "bar"
+print("spells done")
