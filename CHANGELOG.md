@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.13 (2026-12-15)
+
+- Counts show uses left for items with charges, like oils (2 oils with 5 uses show 10). Items without charges still show how many you have. This applies to every item with charges, in the bar and the picker.
+
 ## 0.4.12 (2026-12-15)
 
 - Bar, Buff: oils, sharpening stones, weightstones and mage imbue scrolls hide while that hand's weapon has an oil or imbue on it (they give no buff on you). Food hides while you are Well Fed. You can also type "weapon" as the buff. Weapon enchants are checked every 15 seconds out of combat, since they run out without an event.
