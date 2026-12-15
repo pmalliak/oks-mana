@@ -243,8 +243,11 @@ end
 
 -- The macro's plan: { { step = s, item = id }, ... } in order, and the soonest time a
 -- step that was left out for its cooldown comes back.
+-- With ns.combatPlan (the macro written as a fight starts, the last chance before the
+-- game locks macros) steps on cooldown are not left out but moved to the end, so they
+-- are there once they come back mid-fight.
 function ns.Plan(key)
-    local plan, soonest = {}, nil
+    local plan, soonest, later = {}, nil, {}
     for _, step in ipairs(ns.Steps(key)) do
         if step.on then
             local id = ns.BestOf(step)
@@ -252,12 +255,14 @@ function ns.Plan(key)
                 local left = ns.db.skipCooldown and CooldownLeft(id) or 0
                 if left > 0 then
                     soonest = math.min(soonest or left, left)
+                    if ns.combatPlan then later[#later + 1] = { step = step, item = id } end
                 else
                     plan[#plan + 1] = { step = step, item = id }
                 end
             end
         end
     end
+    for _, p in ipairs(later) do plan[#plan + 1] = p end
     return plan, soonest
 end
 
@@ -468,6 +473,12 @@ f:SetScript("OnEvent", function(self, event, arg1)
         end)
     elseif event == "PLAYER_REGEN_DISABLED" then
         if ns.BarCombatStart then ns.BarCombatStart() end
+        -- fires just before combat lockdown: write the macros one last time, from the
+        -- bags as they are now and with steps on cooldown kept (moved last)
+        ns.combatPlan = true
+        pending = true
+        Flush()
+        ns.combatPlan = false
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if ns.RefreshUI then ns.RefreshUI() end
     elseif event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then
