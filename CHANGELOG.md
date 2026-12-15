@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.4.17 (2026-12-15)
+
+- Weapon rows with Buff on (oils, stones, imbue scrolls) now learn which weapon enchant is their own: click the oil on the bar once, and from then on only that enchant hides it. Before, any temporary enchant on that hand hid every weapon row, so a Flame imbue hid the Wizard Oil.
+- New /okm why: lists every bar row and why it is hidden here (switched off, place or group off, Buff on and the buff or weapon oil is already up, or you have none).
+
 ## 0.4.16 (2026-12-15)
 
 - Macros are rebuilt on every bag change (also BAG_UPDATE), before the bar counts, so nothing on the bar can stop a rebuild after you loot potions. A bar count error is printed once instead of hidden.

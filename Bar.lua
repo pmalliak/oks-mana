@@ -99,15 +99,58 @@ function ns.BuffWords(entry)
     return out
 end
 
--- Does the entry's hand (main, or off with entry.offHand) have an oil or imbue on it?
-local function WeaponEnchanted(entry)
+-- The temporary enchant on a hand: has it, and its enchant ID (nil when unknown/secret).
+local function HandEnchant(offHand)
     if not GetWeaponEnchantInfo then return false end
-    local ok, hasMain, _, _, _, hasOff = pcall(GetWeaponEnchantInfo)
+    local ok, hasMain, _, _, idMain, hasOff, _, _, idOff = pcall(GetWeaponEnchantInfo)
     if not ok then return false end
-    local has = hasMain
-    if entry.offHand then has = hasOff end
+    local has, id = hasMain, idMain
+    if offHand then has, id = hasOff, idOff end
     if Secret(has) then return false end
-    return has and true or false
+    if Secret(id) or type(id) ~= "number" or id == 0 then id = nil end
+    return has and true or false, id
+end
+
+-- Which enchant each oil/stone/scroll puts on the weapon is learned: you click it on the
+-- bar, and the enchant that shows up on that hand within 30 s is its own (db.enchantOf).
+function ns.NoteWeaponUse(itemId, offHand)
+    if not itemId or ns.IsSpell(itemId) then return end
+    local _, before = HandEnchant(offHand)
+    ns.lastWeaponUse = { id = itemId, offHand = offHand and true or false, before = before, t = GetTime() }
+end
+
+local function Learn()
+    local u = ns.lastWeaponUse
+    if not u then return end
+    if GetTime() - u.t > 30 then ns.lastWeaponUse = nil; return end
+    local has, id = HandEnchant(u.offHand)
+    if has and id and id ~= u.before then
+        ns.db.enchantOf = ns.db.enchantOf or {}
+        ns.db.enchantOf[u.id] = id
+        ns.lastWeaponUse = nil
+    end
+end
+
+-- Does the entry's hand (main, or off with entry.offHand) have this row's oil or imbue
+-- on it? Once the enchant of an item is known, only that enchant counts, so a Flame
+-- imbue on the weapon no longer hides the Wizard Oil row. A known enchant of ANOTHER
+-- item doesn't count either. Unknown enchant + nothing learned for the row = any counts.
+local function WeaponEnchanted(entry)
+    Learn()
+    local has, id = HandEnchant(entry.offHand)
+    if not has then return false end
+    if not id then return true end
+    local known = ns.db and ns.db.enchantOf or {}
+    local mine, any = false, false
+    for _, item in ipairs(entry.items) do
+        if known[item] then
+            any = true
+            if known[item] == id then mine = true end
+        end
+    end
+    if mine then return true end
+    for _, e in pairs(known) do if e == id then return false end end -- someone else's
+    return not any
 end
 
 function ns.Buffed(entry)
@@ -144,6 +187,28 @@ function ns.ShowsHere(entry, place, group)
     local hide = entry.hide or {}
     if hide[place] or hide[group] then return false end
     return not ns.Buffed(entry)
+end
+
+-- Why a bar row is not on the bar (for /okm why). nil = it shows.
+function ns.WhyHidden(entry, place, group)
+    if not entry.on then return "switched off" end
+    local hide = entry.hide or {}
+    if hide[place] then return "hidden in " .. tostring(place) end
+    if hide[group] then return "hidden in " .. tostring(group) end
+    if entry.buffHide then
+        local names, ids = PlayerBuffs()
+        for _, w in ipairs(ns.BuffWords(entry)) do
+            if w == "weapon" then
+                if WeaponEnchanted(entry) then
+                    return "Buff is on and your " .. (entry.offHand and "off hand" or "main hand")
+                        .. " weapon already has an oil, stone or imbue on it"
+                end
+            elseif (type(w) == "number" and ids[w]) or (type(w) == "string" and names[w]) then
+                return "Buff is on and you have the buff " .. tostring(w)
+            end
+        end
+    end
+    if not ns.ItemFor(entry) and ns.db.barHideEmpty then return "you have none (Hide empty is on)" end
 end
 
 local bar, mover, flyout, holder
@@ -345,6 +410,11 @@ local function MakeButton(i)
     b:SetAttribute("macrotext2", "")
     b:HookScript("PostClick", function(self, mouse, down)
         if mouse == "RightButton" and not down then ns.ToggleFlyout(self) end
+        if mouse ~= "RightButton" and not down and self.entry and ns.Buffed and not InCombatLockdown() then
+            for _, w in ipairs(ns.BuffWords(self.entry)) do
+                if w == "weapon" then ns.NoteWeaponUse(self.itemId, self.entry.offHand); break end
+            end
+        end
     end)
     b:SetScript("OnEnter", function(self)
         if not self.itemId or not ns.db.barTooltips then GameTooltip:Hide(); return end
@@ -378,6 +448,11 @@ local function MakeFlyButton(i)
     b:HookScript("PostClick", function(self, mouse, down)
         if self.entry then self.entry.pick = self.itemId end
         if down then return end
+        if self.entry and not InCombatLockdown() then
+            for _, w in ipairs(ns.BuffWords(self.entry)) do
+                if w == "weapon" then ns.NoteWeaponUse(self.itemId, self.entry.offHand); break end
+            end
+        end
         if not InCombatLockdown() then flyout:Hide() end
         ns.Update()
     end)
