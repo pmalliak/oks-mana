@@ -442,7 +442,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         if ns.BuildMinimap then ns.BuildMinimap() end
-        for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
+        for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
                              "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED",
                              "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE",
                              "SPELL_UPDATE_COOLDOWN", "SPELLS_CHANGED", "PLAYER_UPDATE_RESTING" }) do
@@ -457,9 +457,16 @@ f:SetScript("OnEvent", function(self, event, arg1)
         end
         if C_Timer.NewTicker and ns.BuffTick then C_Timer.NewTicker(15, ns.BuffTick) end
         ns.Update()
-    elseif event == "BAG_UPDATE_DELAYED" then
-        if ns.BarCounts then ns.BarCounts() end
+    elseif event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE" then
+        -- the macros first: nothing on the bar may stop them from being rebuilt
         ns.Update()
+        if ns.BarCounts then
+            local ok, err = pcall(ns.BarCounts)
+            if not ok and not ns.toldCountError then
+                ns.toldCountError = true
+                print("|cffffd100OKS Mana:|r bar count error: " .. tostring(err))
+            end
+        end
     elseif event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" then
         -- only matters for bar buttons that hide while buffed; out of combat only
         if arg1 ~= "player" or InCombatLockdown() or auraQueued then return end

@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.16 (2026-12-15)
+
+- Macros are rebuilt on every bag change (also BAG_UPDATE), before the bar counts, so nothing on the bar can stop a rebuild after you loot potions. A bar count error is printed once instead of hidden.
+
 ## 0.4.15 (2026-12-15)
 
 - Macros: rewritten one last time as a fight starts (the game locks macros in combat), from your bags at that moment. Steps on cooldown are no longer left out for the whole fight: they move to the end of the sequence, so a potion that comes back mid-fight is still in the macro.
