@@ -100,7 +100,9 @@ end
 local C_Item = C_Item or {}
 local function Count(id)
     local f = C_Item.GetItemCount or GetItemCount
-    return f and f(id) or 0
+    -- third argument: count uses (charges) for items that have them, like oils;
+    -- items without charges still count one each
+    return f and f(id, false, true) or 0
 end
 local function Equippable(id)
     local f = C_Item.IsEquippableItem or IsEquippableItem
