@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.15 (2026-12-15)
+
+- Macros: rewritten one last time as a fight starts (the game locks macros in combat), from your bags at that moment. Steps on cooldown are no longer left out for the whole fight: they move to the end of the sequence, so a potion that comes back mid-fight is still in the macro.
+
 ## 0.4.14 (2026-12-15)
 
 - Buff: only real weapon items watch the weapon (oil as a word, sharpening stone, weightstone, whetstone, imbue), so a Healthstone or Soulstone is not hidden by your weapon oil. "Food & Drink" items also watch Well Fed.

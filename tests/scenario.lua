@@ -211,3 +211,15 @@ local fw = ns.BuffWords({ items = { 13931 } }); local hasWF = false
 for _, w in ipairs(fw) do if w == "well fed" then hasWF = true end end
 assert(hasWF, "food watches well fed")
 print("weapon/food buff done")
+-- combat start: macro rewritten with steps on cooldown moved last, not dropped
+COMBAT = false; ns.db.mode = "sequence"; ns.db.skipCooldown = true
+ns.ResetSteps("mana"); EQUIPPED[14152] = true; BAGS[13444] = 3; BAGS[8008] = 1; CD[8008] = { NOW - 10, 120 }
+C_Container.GetItemCooldown = function(id) local c = CD[id]; if c then return c[1], c[2], 1 end return 0, 0, 1 end
+ns.Update(); RunTimers()
+assert(not MACROS.OKSMana:find("item:8008"), "gem on cooldown left out out of combat: " .. MACROS.OKSMana)
+Fire("PLAYER_REGEN_DISABLED")
+local m = MACROS.OKSMana
+assert(m:find("item:8008"), "gem kept at combat start: " .. m)
+assert(m:find("item:13444") < m:find("item:8008"), "cooldown step moved last: " .. m)
+CD[8008] = nil
+print("combat plan done")
