@@ -441,12 +441,19 @@ f:SetScript("OnEvent", function(self, event, arg1)
                              "SPELL_UPDATE_COOLDOWN", "SPELLS_CHANGED", "PLAYER_UPDATE_RESTING" }) do
             self:RegisterEvent(e)
         end
-        if self.RegisterUnitEvent then self:RegisterUnitEvent("UNIT_AURA", "player") else self:RegisterEvent("UNIT_AURA") end
+        if self.RegisterUnitEvent then
+            self:RegisterUnitEvent("UNIT_AURA", "player")
+            self:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
+        else
+            self:RegisterEvent("UNIT_AURA")
+            self:RegisterEvent("UNIT_INVENTORY_CHANGED")
+        end
+        if C_Timer.NewTicker and ns.BuffTick then C_Timer.NewTicker(15, ns.BuffTick) end
         ns.Update()
     elseif event == "BAG_UPDATE_DELAYED" then
         if ns.BarCounts then ns.BarCounts() end
         ns.Update()
-    elseif event == "UNIT_AURA" then
+    elseif event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" then
         -- only matters for bar buttons that hide while buffed; out of combat only
         if arg1 ~= "player" or InCombatLockdown() or auraQueued then return end
         local any = false

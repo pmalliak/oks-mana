@@ -199,7 +199,8 @@ local function MakeRow(i, isBar)
         r.buff = Button(r, "Buff", 36, 16, function(_, mouse)
             if mouse == "RightButton" then ns.AskBuff(r.index) else ns.ToggleBuffHide(r.index) end
         end, "Hide this button while you have its buff. Click: on/off. Right click: type the buff "
-            .. "name (or spell ID). Empty = the item's own effect. Changes out of combat only.")
+            .. "name (or spell ID), or weapon. Empty = the item's own effect: oils, stones and imbue scrolls "
+            .. "watch your weapon, food watches Well Fed. Changes out of combat only.")
         r.buff:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r.buff.label:SetFont(FONT, 10, "")
         r.buff:SetPoint("RIGHT", r.sum, "LEFT", -4, 0)

@@ -73,22 +73,64 @@ function ns.BuffWords(entry)
             if w ~= "" then out[#out + 1] = tonumber(w) or w:lower() end
         end
     else
+        local weapon, food = false, false
         for _, id in ipairs(entry.items) do
             local name, sid = ItemSpell(id)
             if type(sid) == "number" then out[#out + 1] = sid end
-            if type(name) == "string" and name ~= "" then out[#out + 1] = name:lower() end
+            if type(name) == "string" and name ~= "" then
+                name = name:lower()
+                out[#out + 1] = name
+                if name == "food" or name:find("well fed") then food = true end
+            end
+            -- oils, sharpening stones, weightstones and mage imbue scrolls put no buff on
+            -- you: they enchant the weapon, so watch the weapon instead
+            local item = not ns.IsSpell(id) and ns.NameOf(id)
+            if type(item) == "string" then
+                item = item:lower()
+                if item:find("oil") or item:find("stone") or item:find("imbue") then weapon = true end
+            end
         end
+        if weapon then out[#out + 1] = "weapon" end
+        if food then out[#out + 1] = "well fed" end -- eating gives "Food", then Well Fed stays
     end
     return out
+end
+
+-- Does the entry's hand (main, or off with entry.offHand) have an oil or imbue on it?
+local function WeaponEnchanted(entry)
+    if not GetWeaponEnchantInfo then return false end
+    local ok, hasMain, _, _, _, hasOff = pcall(GetWeaponEnchantInfo)
+    if not ok then return false end
+    local has = hasMain
+    if entry.offHand then has = hasOff end
+    if Secret(has) then return false end
+    return has and true or false
 end
 
 function ns.Buffed(entry)
     if not entry.buffHide then return false end
     local names, ids = PlayerBuffs()
     for _, w in ipairs(ns.BuffWords(entry)) do
-        if (type(w) == "number" and ids[w]) or (type(w) == "string" and names[w]) then return true end
+        if w == "weapon" then
+            if WeaponEnchanted(entry) then return true end
+        elseif (type(w) == "number" and ids[w]) or (type(w) == "string" and names[w]) then
+            return true
+        end
     end
     return false
+end
+
+-- Weapon oils and imbues run out with no event: look every 15 s (out of combat) and
+-- redraw when a button's hidden-by-buff state changed.
+function ns.BuffTick()
+    if InCombatLockdown() or not ns.db then return end
+    local changed = false
+    for _, e in ipairs(ns.Steps("bar")) do
+        local now = e.buffHide and ns.Buffed(e) or false
+        if now ~= (e.wasBuffed or false) then changed = true end
+        e.wasBuffed = now or nil
+    end
+    if changed then ns.BarAuraChanged() end
 end
 
 -- Should this entry show here? Hidden when its place or its group is switched off,

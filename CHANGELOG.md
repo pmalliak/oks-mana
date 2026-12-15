@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.12 (2026-12-15)
+
+- Bar, Buff: oils, sharpening stones, weightstones and mage imbue scrolls hide while that hand's weapon has an oil or imbue on it (they give no buff on you). Food hides while you are Well Fed. You can also type "weapon" as the buff. Weapon enchants are checked every 15 seconds out of combat, since they run out without an event.
+
 ## 0.4.11 (2026-12-14)
 
 - Bar tab: "Hide in combat" hides the whole bar while you are in combat and brings it back after. It uses the game's own combat state, so it works mid-fight.
