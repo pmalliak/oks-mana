@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.14 (2026-12-15)
+
+- Buff: only real weapon items watch the weapon (oil as a word, sharpening stone, weightstone, whetstone, imbue), so a Healthstone or Soulstone is not hidden by your weapon oil. "Food & Drink" items also watch Well Fed.
+
 ## 0.4.13 (2026-12-15)
 
 - Counts show uses left for items with charges, like oils (2 oils with 5 uses show 10). Items without charges still show how many you have. This applies to every item with charges, in the bar and the picker.

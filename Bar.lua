@@ -80,14 +80,17 @@ function ns.BuffWords(entry)
             if type(name) == "string" and name ~= "" then
                 name = name:lower()
                 out[#out + 1] = name
-                if name == "food" or name:find("well fed") then food = true end
+                if name:find("food") or name:find("well fed") then food = true end
             end
             -- oils, sharpening stones, weightstones and mage imbue scrolls put no buff on
             -- you: they enchant the weapon, so watch the weapon instead
             local item = not ns.IsSpell(id) and ns.NameOf(id)
             if type(item) == "string" then
                 item = item:lower()
-                if item:find("oil") or item:find("stone") or item:find("imbue") then weapon = true end
+                if item:find("%f[%a]oil%f[%A]") or item:find("sharpening stone") or item:find("weightstone")
+                    or item:find("whetstone") or item:find("imbue") then
+                    weapon = true
+                end
             end
         end
         if weapon then out[#out + 1] = "weapon" end
@@ -122,13 +125,14 @@ end
 
 -- Weapon oils and imbues run out with no event: look every 15 s (out of combat) and
 -- redraw when a button's hidden-by-buff state changed.
+local wasBuffed = setmetatable({}, { __mode = "k" }) -- not saved
 function ns.BuffTick()
     if InCombatLockdown() or not ns.db then return end
     local changed = false
     for _, e in ipairs(ns.Steps("bar")) do
         local now = e.buffHide and ns.Buffed(e) or false
-        if now ~= (e.wasBuffed or false) then changed = true end
-        e.wasBuffed = now or nil
+        if now ~= (wasBuffed[e] or false) then changed = true end
+        wasBuffed[e] = now or nil
     end
     if changed then ns.BarAuraChanged() end
 end
