@@ -205,6 +205,21 @@ assert(oilBtn(), "oil shown, no enchant")
 WEAPON = { true, false }; TICKER(); RunTimers(); assert(not oilBtn(), "main hand enchanted: hidden")
 ns.ToggleOffHand(oil); RunTimers(); assert(oilBtn(), "off hand not enchanted: shown")
 WEAPON = { false, false }; TICKER(); RunTimers(); assert(oilBtn())
+ns.ToggleOffHand(oil); WEAPON = { true, false }
+local why = ns.WhyHidden(ns.Steps("bar")[oil], ns.Context()); assert(why and why:find("main hand"), "why: " .. tostring(why))
+WEAPON = { false, false }; assert(ns.WhyHidden(ns.Steps("bar")[oil], ns.Context()) == nil)
+SlashCmdList.OKSMANA("why")
+-- learned enchants: a Flame imbue (2001) no longer hides the oil once the oil's (25) is known
+ns.db.enchantOf = { [20750] = 25 }
+WEAPON = { true, false, 2001 }; TICKER(); RunTimers(); assert(oilBtn(), "other enchant on weapon: oil shown")
+WEAPON = { true, false, 25 }; TICKER(); RunTimers(); assert(not oilBtn(), "own enchant: oil hidden")
+-- learning from a bar click
+ns.db.enchantOf = {}; WEAPON = { false, false }; TICKER(); RunTimers()
+local b = oilBtn(); b._hooks.PostClick(b, "LeftButton", false)
+NOW = NOW + 3; WEAPON = { true, false, 26 }; TICKER(); RunTimers()
+eq(ns.db.enchantOf[20750], 26); assert(not oilBtn())
+ns.db.enchantOf[277500] = 2001; WEAPON = { true, false, 2001 }; TICKER(); RunTimers(); assert(oilBtn(), "scroll's enchant: oil shown")
+WEAPON = { false, false }; TICKER(); RunTimers()
 local words = ns.BuffWords({ items = { 13931 } })
 C_Item.GetItemSpell = function(id) return "Food", id + 100000 end
 local fw = ns.BuffWords({ items = { 13931 } }); local hasWF = false

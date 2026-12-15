@@ -101,4 +101,4 @@ DRIVERS = {}
 function RegisterStateDriver(f, kind, rule) DRIVERS[f] = rule end
 function UnregisterStateDriver(f, kind) DRIVERS[f] = nil end
 WEAPON = { false, false }
-function GetWeaponEnchantInfo() return WEAPON[1], 0, 0, 0, WEAPON[2], 0, 0, 0 end
+function GetWeaponEnchantInfo() return WEAPON[1], 0, 0, WEAPON[3] or 0, WEAPON[2], 0, 0, WEAPON[4] or 0 end
