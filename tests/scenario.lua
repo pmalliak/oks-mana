@@ -197,3 +197,17 @@ print("rest done")
 ns.db.barHideCombat = true; ns.Changed(); RunTimers(); eq(DRIVERS[OKSManaBarHolder], "[combat] hide; show")
 ns.db.barHideCombat = false; ns.Changed(); RunTimers(); eq(DRIVERS[OKSManaBarHolder], nil)
 print("hide combat done")
+-- weapon oils hide while the weapon is enchanted; food watches Well Fed
+C_Item.GetItemNameByID = function(id) if id == 20750 then return "Wizard Oil" end return "Item" .. id end
+ns.view = "bar"; BAGS[20750] = 2; ns.AddStep(20750); local oil = #ns.Steps("bar"); ns.ToggleBuffHide(oil); RunTimers()
+local function oilBtn() for i = 1, 30 do local b = _G["OKSManaBarButton" .. i]; if b and b:IsShown() and b:GetAttribute("item") == "item:20750" then return b end end end
+assert(oilBtn(), "oil shown, no enchant")
+WEAPON = { true, false }; TICKER(); RunTimers(); assert(not oilBtn(), "main hand enchanted: hidden")
+ns.ToggleOffHand(oil); RunTimers(); assert(oilBtn(), "off hand not enchanted: shown")
+WEAPON = { false, false }; TICKER(); RunTimers(); assert(oilBtn())
+local words = ns.BuffWords({ items = { 13931 } })
+C_Item.GetItemSpell = function(id) return "Food", id + 100000 end
+local fw = ns.BuffWords({ items = { 13931 } }); local hasWF = false
+for _, w in ipairs(fw) do if w == "well fed" then hasWF = true end end
+assert(hasWF, "food watches well fed")
+print("weapon/food buff done")

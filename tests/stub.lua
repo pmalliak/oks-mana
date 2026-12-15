@@ -8,7 +8,7 @@ UISpecialFrames = {}
 COMBAT = false
 function InCombatLockdown() return COMBAT end
 TIMERS = {}
-C_Timer = { After = function(d, f) TIMERS[#TIMERS+1] = f end,
+C_Timer = { NewTicker = function(s, f) TICKER = f end, After = function(d, f) TIMERS[#TIMERS+1] = f end,
   NewTimer = function(d, f) local t = { d = d, f = f, Cancel = function(s) s.cancelled = true end }; LASTTIMER = t; return t end }
 function RunTimers() local t = TIMERS; TIMERS = {}; for _, f in ipairs(t) do f() end end
 BAGS = {}      -- [id] = count
@@ -100,3 +100,5 @@ function IsResting() return RESTING end
 DRIVERS = {}
 function RegisterStateDriver(f, kind, rule) DRIVERS[f] = rule end
 function UnregisterStateDriver(f, kind) DRIVERS[f] = nil end
+WEAPON = { false, false }
+function GetWeaponEnchantInfo() return WEAPON[1], 0, 0, 0, WEAPON[2], 0, 0, 0 end
