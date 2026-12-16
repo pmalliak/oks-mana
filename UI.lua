@@ -537,7 +537,7 @@ local function Build()
 
     local resetLabel = Text(macroOpts, 12)
     resetLabel:SetPoint("TOPLEFT", 12, -64)
-    resetLabel:SetText("Start over after (seconds, 0 = first step's cooldown):")
+    resetLabel:SetText("Start over after (seconds, 0 = when combat ends):")
     resetBox = CreateFrame("EditBox", nil, macroOpts, TEMPLATE)
     resetBox:SetSize(48, 20)
     resetBox:SetPoint("LEFT", resetLabel, "RIGHT", 8, 0)

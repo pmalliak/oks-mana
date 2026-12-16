@@ -63,7 +63,7 @@ ns.LISTS.bar.defaults = ns.DEFAULT_BAR
 local DEFAULTS = {
     mode = "sequence",     -- "sequence": one step per press; "all": every ready step at once
     skipCooldown = true,   -- leave out steps on cooldown when the macro is rebuilt
-    resetSeconds = 0,      -- castsequence reset timer, 0 = the first step's cooldown
+    resetSeconds = 0,      -- castsequence reset timer, 0 = only when combat ends
     minimap = true,
     barShown = true, barLocked = false, barSize = 32, barPerRow = 12, barHideEmpty = true, barHideCombat = false,
     barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
@@ -229,18 +229,6 @@ function ns.ToggleSmallFirst(index)
     if step then step.smallFirst = not step.smallFirst; ns.Changed() end
 end
 
--- The base cooldown of an item's use effect in seconds, nil when unknown.
-local function BaseCooldown(id)
-    local getSpell = C_Item.GetItemSpell or GetItemSpell
-    if not getSpell then return nil end
-    local _, spellId = getSpell(id)
-    if not spellId or not GetSpellBaseCooldown then return nil end
-    local ms = GetSpellBaseCooldown(spellId)
-    if type(ms) == "number" and not (issecretvalue and issecretvalue(ms)) and ms > 0 then
-        return math.floor(ms / 1000)
-    end
-end
-
 -- The macro's plan: { { step = s, item = id }, ... } in order, and the soonest time a
 -- step that was left out for its cooldown comes back.
 -- With ns.combatPlan (the macro written as a fight starts, the last chance before the
@@ -275,9 +263,13 @@ function ns.BuildMacro(key)
     if ns.db.mode == "all" then
         return "#showtooltip\n/use " .. table.concat(list, "\n/use "), soonest
     end
+    -- reset=N restarts the sequence when the macro is not pressed for N seconds. In a
+    -- fight that sends it back to a step still on cooldown (a potion) while a later step
+    -- (the robe) is ready, and the macro does nothing. So by default it only starts over
+    -- when combat ends; a press on a step that is on cooldown simply waits for it.
     local reset = tonumber(ns.db.resetSeconds) or 0
-    if reset <= 0 then reset = BaseCooldown(plan[1].item) or 120 end
-    return "#showtooltip\n/castsequence reset=combat/" .. reset .. " " .. table.concat(list, ", "), soonest
+    local when = reset > 0 and ("combat/" .. reset) or "combat"
+    return "#showtooltip\n/castsequence reset=" .. when .. " " .. table.concat(list, ", "), soonest
 end
 
 -- Writing the macro ------------------------------------------------------------------

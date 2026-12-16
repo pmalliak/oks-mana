@@ -8,21 +8,21 @@ eq(MACROS.OKSMana, "#showtooltip", "empty bags"); eq(MACROS.OKSHealth, "#showtoo
 -- robe in bags only: not used (would equip it)
 BAGS[14152] = 1; BAGS[13444] = 3; BAGS[8008] = 1; BAGS[8007] = 1; BAGS[12662] = 2
 Fire("BAG_UPDATE_DELAYED"); RunTimers()
-eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/120 item:8008, item:13444, item:12662", "robe in bags")
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:8008, item:13444, item:12662", "robe in bags")
 EQUIPPED[14152] = true; BAGS[14152] = nil
 Fire("PLAYER_EQUIPMENT_CHANGED"); RunTimers()
-eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/300 item:14152, item:8008, item:13444, item:12662", "robe worn")
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:14152, item:8008, item:13444, item:12662", "robe worn")
 -- robe on cooldown: left out, timer set
 CD[14152] = { NOW - 10, 300 }
 Fire("BAG_UPDATE_COOLDOWN"); RunTimers()
-eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/120 item:8008, item:13444, item:12662", "robe cd")
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:8008, item:13444, item:12662", "robe cd")
 assert(LASTTIMER and math.abs(LASTTIMER.d - 290.2) < 0.01, "timer")
 CD[14152] = nil
 -- in combat: no edit until regen
 COMBAT = true; local before = EDITS
 Fire("BAG_UPDATE_DELAYED"); RunTimers(); eq(EDITS, before, "no edit in combat")
 COMBAT = false; Fire("PLAYER_REGEN_ENABLED"); RunTimers()
-eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/300 item:14152, item:8008, item:13444, item:12662")
+eq(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:14152, item:8008, item:13444, item:12662")
 -- all mode
 ns.db.mode = "all"; ns.Changed(); RunTimers()
 eq(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/use item:8008\n/use item:13444\n/use item:12662")
