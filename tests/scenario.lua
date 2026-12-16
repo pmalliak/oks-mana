@@ -231,6 +231,22 @@ C_Item.GetItemSpell = function(id) return "Food", id + 100000 end
 local fw = ns.BuffWords({ items = { 13931 } }); local hasWF = false
 for _, w in ipairs(fw) do if w == "well fed" then hasWF = true end end
 assert(hasWF, "food watches well fed")
+-- Forever list API: imbue + oil on the same hand
+Enum = Enum or {}; Enum.WeaponSlot = { MainHand = 0, OffHand = 1 }; Enum.ItemEnchantType = { Imbue = 1, Temporary = 2 }
+local HANDS = { [0] = {}, [1] = {} }
+C_Item.GetWeaponEnchantInfo = function(slot) return HANDS[slot] end
+ns.db.enchantOf = { [20750] = 2627, [277500] = 8716 }
+HANDS[0] = { { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 2855934 } }
+TICKER(); RunTimers(); assert(oilBtn(), "only Flame on: oil shown")
+HANDS[0][2] = { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 1000000 }
+TICKER(); RunTimers(); assert(not oilBtn(), "Flame + oil: oil hidden")
+ns.db.enchantOf = {}; HANDS[0] = { { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 5 } }
+TICKER(); RunTimers(); assert(oilBtn(), "nothing learned, only an imbue: oil (temp) shown")
+HANDS[0][2] = { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 5 }
+TICKER(); RunTimers(); assert(not oilBtn(), "nothing learned, temp enchant: oil hidden")
+print(ns.WeaponInfo())
+HANDS[0] = {}; TICKER(); RunTimers(); assert(oilBtn())
+C_Item.GetWeaponEnchantInfo = nil
 print("weapon/food buff done")
 -- combat start: macro rewritten with steps on cooldown moved last, not dropped
 COMBAT = false; ns.db.mode = "sequence"; ns.db.skipCooldown = true
