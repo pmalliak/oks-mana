@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.20 (2026-12-16)
+
+- One step mode: the macro no longer starts over on a timer by default (Start over after 0 = when combat ends). The timer sent the sequence back to a potion still on cooldown, so the robe was never used once it was ready again. A press on a step that is on cooldown now simply waits for it.
+
 ## 0.4.19 (2026-12-16)
 
 - Weapon rows read every effect on the weapon (C_Item.GetWeaponEnchantInfo). On WoW Forever a weapon can carry a mage imbue and an oil at once, and the old call only reported the imbue, so the oil button never hid while Flame was on. Unlearned effects now count only when their type fits the row: imbues for imbue scrolls, temporary enchants for oils and stones.
