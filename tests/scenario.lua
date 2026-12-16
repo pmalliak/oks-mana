@@ -211,13 +211,19 @@ WEAPON = { false, false }; assert(ns.WhyHidden(ns.Steps("bar")[oil], ns.Context(
 SlashCmdList.OKSMANA("why")
 -- learned enchants: a Flame imbue (2001) no longer hides the oil once the oil's (25) is known
 ns.db.enchantOf = { [20750] = 25 }
-WEAPON = { true, false, 2001 }; TICKER(); RunTimers(); assert(oilBtn(), "other enchant on weapon: oil shown")
+WEAPON = { true, false, 2001 }; TICKER(); RunTimers(); assert(not oilBtn(), "unclaimed enchant: oil hidden")
+ns.db.enchantOf[277500] = 2001; TICKER(); RunTimers(); assert(oilBtn(), "scroll's enchant: oil shown")
 WEAPON = { true, false, 25 }; TICKER(); RunTimers(); assert(not oilBtn(), "own enchant: oil hidden")
 -- learning from a bar click
 ns.db.enchantOf = {}; WEAPON = { false, false }; TICKER(); RunTimers()
 local b = oilBtn(); b._hooks.PostClick(b, "LeftButton", false)
 NOW = NOW + 3; WEAPON = { true, false, 26 }; TICKER(); RunTimers()
 eq(ns.db.enchantOf[20750], 26); assert(not oilBtn())
+-- relearning moves an enchant to the item that made it last
+ns.db.enchantOf[277500] = 26; ns.db.enchantOf[20750] = nil; WEAPON = { false, false }; TICKER(); RunTimers()
+b = oilBtn(); b._hooks.PostClick(b, "LeftButton", false); NOW = NOW + 3; WEAPON = { true, false, 26 }; TICKER(); RunTimers()
+eq(ns.db.enchantOf[20750], 26); eq(ns.db.enchantOf[277500], nil); assert(not oilBtn(), "relearned: hidden")
+print(ns.WeaponInfo())
 ns.db.enchantOf[277500] = 2001; WEAPON = { true, false, 2001 }; TICKER(); RunTimers(); assert(oilBtn(), "scroll's enchant: oil shown")
 WEAPON = { false, false }; TICKER(); RunTimers()
 local words = ns.BuffWords({ items = { 13931 } })

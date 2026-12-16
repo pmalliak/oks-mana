@@ -513,6 +513,7 @@ SlashCmdList.OKSMANA = function(msg)
             local why = ns.WhyHidden and ns.WhyHidden(e, place, group)
             print("  " .. tostring(e.name or e.key) .. ": " .. (why and ("|cffff6060hidden|r, " .. why) or "|cff60ff60shown|r"))
         end
+        if ns.WeaponInfo then print("  Weapon: " .. ns.WeaponInfo()) end
     elseif msg == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif msg == "reset" then
