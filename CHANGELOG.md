@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.19 (2026-12-16)
+
+- Weapon rows read every effect on the weapon (C_Item.GetWeaponEnchantInfo). On WoW Forever a weapon can carry a mage imbue and an oil at once, and the old call only reported the imbue, so the oil button never hid while Flame was on. Unlearned effects now count only when their type fits the row: imbues for imbue scrolls, temporary enchants for oils and stones.
+
 ## 0.4.18 (2026-12-16)
 
 - Weapon rows: an enchant the bar hasn't learned yet always hides the row (a learned enchant of another item still doesn't). Learning an enchant moves it to the item used last, so a wrong guess fixes itself.

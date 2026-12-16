@@ -99,68 +99,126 @@ function ns.BuffWords(entry)
     return out
 end
 
--- The temporary enchant on a hand: has it, and its enchant ID (nil when unknown/secret).
-local function HandEnchant(offHand)
-    if not GetWeaponEnchantInfo then return false end
+-- Effects on a weapon. On WoW Forever a weapon can carry an imbue (mage scrolls, shaman
+-- imbues, poisons) AND a temporary enchant (oils, stones) at the same time, and the old
+-- GetWeaponEnchantInfo() reports only one of them (the imbue). C_Item.GetWeaponEnchantInfo
+-- (slot) lists them all. Returns a list of { id = enchantID or nil, kind = "imbue" or
+-- "temp" or nil }, or nil when the game can't tell (secret values).
+local function Readable(v) return v ~= nil and not Secret(v) end
+
+local function HandEffects(offHand)
+    local api = C_Item and C_Item.GetWeaponEnchantInfo
+    local WS, ET = Enum and Enum.WeaponSlot, Enum and Enum.ItemEnchantType
+    if api and WS and ET then
+        local slot = offHand and WS.OffHand or WS.MainHand
+        local ok, list = pcall(api, slot)
+        if ok and type(list) == "table" and not Secret(list) then
+            local out = {}
+            for _, e in pairs(list) do
+                if type(e) == "table" then
+                    local has, kind, left = e.hasEnchant, e.enchantType, e.timeLeft
+                    if not (Readable(has) and Readable(kind) and Readable(left)) then return nil end
+                    if has and left > 0 then
+                        local id = e.enchantID
+                        if not Readable(id) or type(id) ~= "number" or id == 0 then id = nil end
+                        out[#out + 1] = { id = id,
+                            kind = (kind == ET.Imbue and "imbue") or (kind == ET.Temporary and "temp") or nil }
+                    end
+                end
+            end
+            return out
+        end
+        if ok and type(list) == "table" then return nil end -- secret
+    end
+    -- older clients: one enchant per hand, type unknown
+    if not GetWeaponEnchantInfo then return {} end
     local ok, hasMain, _, _, idMain, hasOff, _, _, idOff = pcall(GetWeaponEnchantInfo)
-    if not ok then return false end
+    if not ok then return {} end
     local has, id = hasMain, idMain
     if offHand then has, id = hasOff, idOff end
-    if Secret(has) then return false end
+    if Secret(has) then return nil end
+    if not has then return {} end
     if Secret(id) or type(id) ~= "number" or id == 0 then id = nil end
-    return has and true or false, id
+    return { { id = id } }
+end
+
+local function IdSet(list)
+    local set = {}
+    for _, e in ipairs(list or {}) do if e.id then set[e.id] = true end end
+    return set
 end
 
 -- Which enchant each oil/stone/scroll puts on the weapon is learned: you click it on the
--- bar, and the enchant that shows up on that hand within 30 s is its own (db.enchantOf).
+-- bar, and the new enchant that shows up on that hand within 30 s is its own (db.enchantOf).
 function ns.NoteWeaponUse(itemId, offHand)
     if not itemId or ns.IsSpell(itemId) then return end
-    local _, before = HandEnchant(offHand)
-    ns.lastWeaponUse = { id = itemId, offHand = offHand and true or false, before = before, t = GetTime() }
+    ns.lastWeaponUse = { id = itemId, offHand = offHand and true or false,
+        before = IdSet(HandEffects(offHand)), t = GetTime() }
 end
 
 local function Learn()
     local u = ns.lastWeaponUse
     if not u then return end
     if GetTime() - u.t > 30 then ns.lastWeaponUse = nil; return end
-    local has, id = HandEnchant(u.offHand)
-    if has and id and id ~= u.before then
+    local list = HandEffects(u.offHand)
+    if not list then return end
+    local new
+    for _, e in ipairs(list) do if e.id and not u.before[e.id] then new = e.id end end
+    if new then
         ns.db.enchantOf = ns.db.enchantOf or {}
         -- an enchant belongs to one item: forget it on any other item
-        for item, e in pairs(ns.db.enchantOf) do if e == id then ns.db.enchantOf[item] = nil end end
-        ns.db.enchantOf[u.id] = id
+        for item, e in pairs(ns.db.enchantOf) do if e == new then ns.db.enchantOf[item] = nil end end
+        ns.db.enchantOf[u.id] = new
         ns.lastWeaponUse = nil
     end
 end
 
--- Does the entry's hand (main, or off with entry.offHand) have this row's oil or imbue
--- on it? Any temporary enchant counts, except one that is known (db.enchantOf) to be
--- another item's, so a Flame imbue doesn't hide the Wizard Oil once the bar has seen
--- you use the scroll. An enchant nobody has claimed yet counts, so a row never shows
--- while its own effect might be up.
-local function WeaponEnchanted(entry)
-    Learn()
-    local has, id = HandEnchant(entry.offHand)
-    if not has then return false end
-    if not id then return true end
-    local known = ns.db and ns.db.enchantOf or {}
-    for _, item in ipairs(entry.items) do
-        if known[item] == id then return true end
+-- Imbue scrolls make imbues; oils and stones make temporary enchants.
+local function WantKind(entry)
+    for _, id in ipairs(entry.items) do
+        local n = not ns.IsSpell(id) and ns.NameOf(id)
+        if type(n) == "string" and n:lower():find("imbue") then return "imbue" end
     end
-    for _, e in pairs(known) do if e == id then return false end end -- another item's
-    return true
+    return "temp"
 end
 
--- For /okm why: the enchant on each hand and what the bar learned.
+-- Does the entry's hand (main, or off with entry.offHand) have this row's effect on it?
+-- An effect learned for one of the row's items counts. An effect learned for another
+-- item doesn't. Any other effect counts when its type fits the row (imbue for scrolls,
+-- temporary for oils and stones; unknown type counts). Can't tell = hidden.
+local function WeaponEnchanted(entry)
+    Learn()
+    local list = HandEffects(entry.offHand)
+    if not list then return true end
+    local known = ns.db and ns.db.enchantOf or {}
+    local mine, other = {}, {}
+    for item, e in pairs(known) do other[e] = true end
+    for _, item in ipairs(entry.items) do
+        if known[item] then mine[known[item]] = true; other[known[item]] = nil end
+    end
+    local want = WantKind(entry)
+    for _, e in ipairs(list) do
+        if e.id and mine[e.id] then return true end
+        if not (e.id and other[e.id]) and (e.kind == nil or e.kind == want) then return true end
+    end
+    return false
+end
+
+-- For /okm why: the effects on each hand and what the bar learned.
 function ns.WeaponInfo()
-    local hm, im = HandEnchant(false)
-    local ho, io = HandEnchant(true)
+    local function Hand(off)
+        local list = HandEffects(off)
+        if not list then return "can't tell (secret)" end
+        if #list == 0 then return "none" end
+        local t = {}
+        for _, e in ipairs(list) do t[#t + 1] = tostring(e.kind or "enchant") .. " " .. tostring(e.id or "?") end
+        return table.concat(t, " + ")
+    end
     local parts = {}
     for item, e in pairs(ns.db and ns.db.enchantOf or {}) do
         parts[#parts + 1] = tostring(ns.NameOf(item) or item) .. " = " .. tostring(e)
     end
-    return ("main hand: %s, off hand: %s; learned: %s"):format(
-        hm and ("enchant " .. tostring(im or "?")) or "none", ho and ("enchant " .. tostring(io or "?")) or "none",
+    return ("main hand: %s, off hand: %s; learned: %s"):format(Hand(false), Hand(true),
         #parts > 0 and table.concat(parts, ", ") or "nothing yet")
 end
 
