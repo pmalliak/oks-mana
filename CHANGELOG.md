@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.4.18 (2026-12-16)
+
+- Weapon rows: an enchant the bar hasn't learned yet always hides the row (a learned enchant of another item still doesn't). Learning an enchant moves it to the item used last, so a wrong guess fixes itself.
+- /okm why also prints the enchant on each hand and what the bar has learned.
+
 ## 0.4.17 (2026-12-15)
 
 - Weapon rows with Buff on (oils, stones, imbue scrolls) now learn which weapon enchant is their own: click the oil on the bar once, and from then on only that enchant hides it. Before, any temporary enchant on that hand hid every weapon row, so a Flame imbue hid the Wizard Oil.

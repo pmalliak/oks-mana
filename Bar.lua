@@ -126,31 +126,42 @@ local function Learn()
     local has, id = HandEnchant(u.offHand)
     if has and id and id ~= u.before then
         ns.db.enchantOf = ns.db.enchantOf or {}
+        -- an enchant belongs to one item: forget it on any other item
+        for item, e in pairs(ns.db.enchantOf) do if e == id then ns.db.enchantOf[item] = nil end end
         ns.db.enchantOf[u.id] = id
         ns.lastWeaponUse = nil
     end
 end
 
 -- Does the entry's hand (main, or off with entry.offHand) have this row's oil or imbue
--- on it? Once the enchant of an item is known, only that enchant counts, so a Flame
--- imbue on the weapon no longer hides the Wizard Oil row. A known enchant of ANOTHER
--- item doesn't count either. Unknown enchant + nothing learned for the row = any counts.
+-- on it? Any temporary enchant counts, except one that is known (db.enchantOf) to be
+-- another item's, so a Flame imbue doesn't hide the Wizard Oil once the bar has seen
+-- you use the scroll. An enchant nobody has claimed yet counts, so a row never shows
+-- while its own effect might be up.
 local function WeaponEnchanted(entry)
     Learn()
     local has, id = HandEnchant(entry.offHand)
     if not has then return false end
     if not id then return true end
     local known = ns.db and ns.db.enchantOf or {}
-    local mine, any = false, false
     for _, item in ipairs(entry.items) do
-        if known[item] then
-            any = true
-            if known[item] == id then mine = true end
-        end
+        if known[item] == id then return true end
     end
-    if mine then return true end
-    for _, e in pairs(known) do if e == id then return false end end -- someone else's
-    return not any
+    for _, e in pairs(known) do if e == id then return false end end -- another item's
+    return true
+end
+
+-- For /okm why: the enchant on each hand and what the bar learned.
+function ns.WeaponInfo()
+    local hm, im = HandEnchant(false)
+    local ho, io = HandEnchant(true)
+    local parts = {}
+    for item, e in pairs(ns.db and ns.db.enchantOf or {}) do
+        parts[#parts + 1] = tostring(ns.NameOf(item) or item) .. " = " .. tostring(e)
+    end
+    return ("main hand: %s, off hand: %s; learned: %s"):format(
+        hm and ("enchant " .. tostring(im or "?")) or "none", ho and ("enchant " .. tostring(io or "?")) or "none",
+        #parts > 0 and table.concat(parts, ", ") or "nothing yet")
 end
 
 function ns.Buffed(entry)
