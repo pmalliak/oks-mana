@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.22 (2026-12-17)
+
+- One step mode: the macro always holds the whole planned fight, not only once combat starts. The rewrite at the pull can come too late, and then the macro had only one round in it. Steps on cooldown are placed where they come back instead of being left out.
+
 ## 0.4.21 (2026-12-16)
 
 - One step mode: the macro written as combat starts now plans the whole fight, not one round. Each press uses whatever is ready first: gems and potions every 2 minutes with the next item you still have (a used-up gem is replaced by your next gem), the robe every 5 minutes. Before, after one round the sequence went back to a used-up gem or waited on the robe and stopped.
