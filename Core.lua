@@ -254,7 +254,79 @@ function ns.Plan(key)
     return plan, soonest
 end
 
+-- The base cooldown of an item's use effect in seconds (the robe 5 min, else 2 min).
+local function BaseCooldown(id)
+    local getSpell = C_Item.GetItemSpell or GetItemSpell
+    if getSpell and GetSpellBaseCooldown then
+        local ok, _, spellId = pcall(getSpell, id)
+        if ok and type(spellId) == "number" then
+            local ms = GetSpellBaseCooldown(spellId)
+            if type(ms) == "number" and not (issecretvalue and issecretvalue(ms)) and ms > 1500 then
+                return ms / 1000
+            end
+        end
+    end
+    return id == 14152 and 300 or 120
+end
+
+-- The fight's whole sequence, for the macro written as combat starts. A castsequence
+-- can't skip a step or be changed in combat: after one round it went back to a gem
+-- that was used up, or waited on the robe, and stopped. So the fight is played out
+-- ahead: each press uses the step that is ready first (ties in your step order), with
+-- the item you will still have (gems and potions get used up, the robe doesn't),
+-- until the macro is full or 10 minutes are planned.
+local function Timeline(key)
+    local steps = {}
+    for _, step in ipairs(ns.Steps(key)) do
+        if step.on then
+            local order, left = {}, {}
+            local from, to, by = 1, #step.items, 1
+            if step.smallFirst then from, to, by = #step.items, 1, -1 end
+            for i = from, to, by do
+                local id = step.items[i]
+                if ns.Have(id) then
+                    order[#order + 1] = id
+                    left[id] = (Equippable(id) and math.huge) or ns.Count(id)
+                end
+            end
+            if #order > 0 then
+                steps[#steps + 1] = { order = order, left = left, ready = CooldownLeft(order[1]),
+                    cd = BaseCooldown(order[1]) }
+            end
+        end
+    end
+    local list, size, t = {}, 0, 0
+    while true do
+        local pick, item
+        for _, st in ipairs(steps) do
+            if not pick or st.ready < pick.ready then
+                for _, id in ipairs(st.order) do
+                    if st.left[id] > 0 then pick, item = st, id; break end
+                end
+            end
+        end
+        if not pick or pick.ready > 600 then break end
+        local entry = "item:" .. item
+        size = size + #entry + 2
+        if size > 200 then break end
+        list[#list + 1] = entry
+        pick.left[item] = pick.left[item] - 1
+        t = math.max(t, pick.ready)
+        pick.ready = t + pick.cd
+    end
+    return list
+end
+ns.Timeline = Timeline
+
 function ns.BuildMacro(key)
+    if ns.combatPlan and ns.db.mode ~= "all" then
+        local list = Timeline(key)
+        if #list == 0 then return "#showtooltip" end
+        if #list == 1 then return "#showtooltip\n/use " .. list[1] end
+        local reset = tonumber(ns.db.resetSeconds) or 0
+        local when = reset > 0 and ("combat/" .. reset) or "combat"
+        return "#showtooltip\n/castsequence reset=" .. when .. " " .. table.concat(list, ", ")
+    end
     local plan, soonest = ns.Plan(key)
     if #plan == 0 then return "#showtooltip", soonest end
     local list = {}

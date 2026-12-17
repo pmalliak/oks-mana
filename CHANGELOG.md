@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.21 (2026-12-16)
+
+- One step mode: the macro written as combat starts now plans the whole fight, not one round. Each press uses whatever is ready first: gems and potions every 2 minutes with the next item you still have (a used-up gem is replaced by your next gem), the robe every 5 minutes. Before, after one round the sequence went back to a used-up gem or waited on the robe and stopped.
+
 ## 0.4.20 (2026-12-16)
 
 - One step mode: the macro no longer starts over on a timer by default (Start over after 0 = when combat ends). The timer sent the sequence back to a potion still on cooldown, so the robe was never used once it was ready again. A press on a step that is on cooldown now simply waits for it.
