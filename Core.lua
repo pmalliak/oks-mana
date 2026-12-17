@@ -319,13 +319,16 @@ end
 ns.Timeline = Timeline
 
 function ns.BuildMacro(key)
-    if ns.combatPlan and ns.db.mode ~= "all" then
+    -- the whole plan is written every time, not only at the pull: a rewrite as combat
+    -- starts may come too late, and then the macro had only one round in it
+    if ns.db.mode ~= "all" then
+        local _, soonest = ns.Plan(key)
         local list = Timeline(key)
-        if #list == 0 then return "#showtooltip" end
-        if #list == 1 then return "#showtooltip\n/use " .. list[1] end
+        if #list == 0 then return "#showtooltip", soonest end
+        if #list == 1 then return "#showtooltip\n/use " .. list[1], soonest end
         local reset = tonumber(ns.db.resetSeconds) or 0
         local when = reset > 0 and ("combat/" .. reset) or "combat"
-        return "#showtooltip\n/castsequence reset=" .. when .. " " .. table.concat(list, ", ")
+        return "#showtooltip\n/castsequence reset=" .. when .. " " .. table.concat(list, ", "), soonest
     end
     local plan, soonest = ns.Plan(key)
     if #plan == 0 then return "#showtooltip", soonest end
