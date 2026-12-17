@@ -259,4 +259,9 @@ local m = MACROS.OKSMana
 assert(m:find("item:8008"), "gem kept at combat start: " .. m)
 assert(m:find("item:13444") < m:find("item:8008"), "cooldown step moved last: " .. m)
 CD[8008] = nil
+-- whole fight planned: gems used up, robe every 5 min, potions every 2 min
+for k in pairs(BAGS) do BAGS[k] = nil end
+EQUIPPED[14152] = true; BAGS[8008] = 1; BAGS[8007] = 1; BAGS[13444] = 3; ns.ResetSteps("mana"); ns.db.resetSeconds = 0
+Fire("PLAYER_REGEN_DISABLED"); m = MACROS.OKSMana; print(m)
+eq(m, "#showtooltip\n/castsequence reset=combat item:14152, item:8008, item:13444, item:8007, item:13444, item:13444, item:14152, item:14152")
 print("combat plan done")
