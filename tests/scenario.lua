@@ -12,25 +12,25 @@ Fire("BAG_UPDATE_DELAYED"); RunTimers()
 starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:8008, item:13444, item:12662", "robe in bags")
 EQUIPPED[14152] = true; BAGS[14152] = nil
 Fire("PLAYER_EQUIPMENT_CHANGED"); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:14152, item:8008, item:13444, item:12662", "robe worn")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat item:8008, item:13444, item:12662", "robe worn")
 -- robe on cooldown: left out, timer set
 CD[14152] = { NOW - 10, 300 }
 Fire("BAG_UPDATE_COOLDOWN"); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:8008, item:13444, item:12662", "robe cd")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat item:8008, item:13444, item:12662", "robe cd")
 assert(LASTTIMER and math.abs(LASTTIMER.d - 290.2) < 0.01, "timer")
 CD[14152] = nil
 -- in combat: no edit until regen
 COMBAT = true; local before = EDITS
 Fire("BAG_UPDATE_DELAYED"); RunTimers(); eq(EDITS, before, "no edit in combat")
 COMBAT = false; Fire("PLAYER_REGEN_ENABLED"); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat item:14152, item:8008, item:13444, item:12662")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat item:8008, item:13444, item:12662")
 -- all mode
 ns.db.mode = "all"; ns.Changed(); RunTimers()
 eq(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/use item:8008\n/use item:13444\n/use item:12662")
 ns.db.mode = "sequence"
 -- reorder, disable, custom reset
 ns.MoveStep(4, -1); ns.MoveStep(3, -1); ns.MoveStep(2, -1); ns.ToggleStep(3); ns.db.resetSeconds = 60; ns.Changed(); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:12662, item:14152, item:13444")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat/60 item:12662, item:13444")
 -- custom step and item add/remove
 BAGS[99999] = 1; ns.AddStep(99999); RunTimers()
 assert(MACROS.OKSMana:find("item:99999"), MACROS.OKSMana)
@@ -41,7 +41,7 @@ eq(ns.ItemIdFrom("|cffffffff|Hitem:14152::::|h[Robe]|h|r"), 14152); eq(ns.ItemId
 issecretvalue = function(v) return v == "S" end
 C_Container.GetItemCooldown = function() return "S", "S", 1 end
 ns.ResetSteps(); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:8008, item:13444, item:12662")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat/60 item:8008, item:13444, item:12662")
 -- UI builds and refreshes
 SlashCmdList.OKSMANA(""); assert(OKSManaFrame:IsShown())
 ns.RefreshUI()
@@ -58,12 +58,12 @@ starts(MACROS.OKSHealth, "#showtooltip\n/castsequence reset=combat/60 item:19013
 ns.view = "health"; ns.ToggleSmallFirst(2); RunTimers()
 starts(MACROS.OKSHealth, "#showtooltip\n/castsequence reset=combat/60 item:19013, item:118")
 ns.view = "mana"; BAGS[2455] = 4; ns.ToggleSmallFirst(3); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:8008, item:2455, item:12662")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat/60 item:8008, item:2455, item:12662")
 ns.ToggleSmallFirst(2); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:8007, item:2455, item:12662")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat/60 item:8007, item:2455, item:12662")
 -- reorder: potion before gem
 ns.MoveStep(3, -1); RunTimers()
-starts(MACROS.OKSMana, "#showtooltip\n/castsequence reset=combat/60 item:14152, item:2455, item:8007, item:12662")
+starts(MACROS.OKSMana, "#showtooltip\n/use item:14152\n/castsequence reset=combat/60 item:2455, item:8007, item:12662")
 ns.ResetSteps("mana"); RunTimers(); eq(ns.Steps("mana")[2].smallFirst, nil)
 ns.ResetSteps("health"); eq(ns.Steps("health")[2].smallFirst, nil)
 SlashCmdList.OKSMANA("health"); eq(ns.view, "health"); ns.RefreshUI()
@@ -264,5 +264,5 @@ CD[8008] = nil
 for k in pairs(BAGS) do BAGS[k] = nil end
 EQUIPPED[14152] = true; BAGS[8008] = 1; BAGS[8007] = 1; BAGS[13444] = 3; ns.ResetSteps("mana"); ns.db.resetSeconds = 0
 Fire("PLAYER_REGEN_DISABLED"); m = MACROS.OKSMana; print(m)
-eq(m, "#showtooltip\n/castsequence reset=combat item:14152, item:8008, item:13444, item:8007, item:13444, item:13444, item:14152, item:14152")
+eq(m, "#showtooltip\n/use item:14152\n/castsequence reset=combat item:8008, item:13444, item:8007, item:13444, item:13444")
 print("combat plan done")

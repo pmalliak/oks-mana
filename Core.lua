@@ -276,7 +276,7 @@ end
 -- the item you will still have (gems and potions get used up, the robe doesn't),
 -- until the macro is full or 10 minutes are planned.
 local function Timeline(key)
-    local steps = {}
+    local steps, worn = {}, {}
     for _, step in ipairs(ns.Steps(key)) do
         if step.on then
             local order, left = {}, {}
@@ -289,7 +289,9 @@ local function Timeline(key)
                     left[id] = (Equippable(id) and math.huge) or ns.Count(id)
                 end
             end
-            if #order > 0 then
+            if #order > 0 and Equippable(order[1]) then
+                worn[#worn + 1] = "item:" .. order[1] -- used by its own /use line
+            elseif #order > 0 then
                 steps[#steps + 1] = { order = order, left = left, ready = CooldownLeft(order[1]),
                     cd = BaseCooldown(order[1]) }
             end
@@ -314,7 +316,7 @@ local function Timeline(key)
         t = math.max(t, pick.ready)
         pick.ready = t + pick.cd
     end
-    return list
+    return list, worn
 end
 ns.Timeline = Timeline
 
@@ -323,12 +325,18 @@ function ns.BuildMacro(key)
     -- starts may come too late, and then the macro had only one round in it
     if ns.db.mode ~= "all" then
         local _, soonest = ns.Plan(key)
-        local list = Timeline(key)
-        if #list == 0 then return "#showtooltip", soonest end
-        if #list == 1 then return "#showtooltip\n/use " .. list[1], soonest end
-        local reset = tonumber(ns.db.resetSeconds) or 0
-        local when = reset > 0 and ("combat/" .. reset) or "combat"
-        return "#showtooltip\n/castsequence reset=" .. when .. " " .. table.concat(list, ", "), soonest
+        -- worn items (the robe) are not in the sequence: their own /use line fires them
+        -- whenever they are ready, so they never wait behind a gem or a potion
+        local list, worn = Timeline(key)
+        local text = "#showtooltip"
+        for _, w in ipairs(worn) do text = text .. "\n/use " .. w end
+        if #list == 1 then text = text .. "\n/use " .. list[1]
+        elseif #list > 1 then
+            local reset = tonumber(ns.db.resetSeconds) or 0
+            local when = reset > 0 and ("combat/" .. reset) or "combat"
+            text = text .. "\n/castsequence reset=" .. when .. " " .. table.concat(list, ", ")
+        end
+        return text, soonest
     end
     local plan, soonest = ns.Plan(key)
     if #plan == 0 then return "#showtooltip", soonest end
