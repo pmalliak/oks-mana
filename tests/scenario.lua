@@ -265,4 +265,5 @@ for k in pairs(BAGS) do BAGS[k] = nil end
 EQUIPPED[14152] = true; BAGS[8008] = 1; BAGS[8007] = 1; BAGS[13444] = 3; ns.ResetSteps("mana"); ns.db.resetSeconds = 0
 Fire("PLAYER_REGEN_DISABLED"); m = MACROS.OKSMana; print(m)
 eq(m, "#showtooltip\n/use item:14152\n/castsequence reset=combat item:8008, item:13444, item:8007, item:13444, item:13444")
+for k, t in pairs(MACROS) do assert(#t <= 255, k .. " too long: " .. #t) end
 print("combat plan done")
