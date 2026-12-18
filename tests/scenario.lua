@@ -245,6 +245,14 @@ ns.db.enchantOf = {}; HANDS[0] = { { hasEnchant = true, enchantType = 1, enchant
 TICKER(); RunTimers(); assert(oilBtn(), "nothing learned, only an imbue: oil (temp) shown")
 HANDS[0][2] = { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 5 }
 TICKER(); RunTimers(); assert(not oilBtn(), "nothing learned, temp enchant: oil hidden")
+-- wrongly learned (oil = the imbue's id): the game's kinds still decide
+ns.db.enchantOf = { [20750] = 8716 }
+HANDS[0] = { { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 5 }, { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 5 } }
+TICKER(); RunTimers(); assert(not oilBtn(), "oil hidden by temp")
+local gn = C_Item.GetItemNameByID; C_Item.GetItemNameByID = function(id) if id == 277500 then return "Scroll of Imbue Greater Flame" end return gn(id) end
+assert(ns.Buffed({ items = { 277500 }, buffHide = true }), "scroll hidden by imbue")
+HANDS[0] = { { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 5 } }
+TICKER(); RunTimers(); assert(oilBtn(), "only imbue: oil shown")
 print(ns.WeaponInfo())
 HANDS[0] = {}; TICKER(); RunTimers(); assert(oilBtn())
 C_Item.GetWeaponEnchantInfo = nil

@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.25 (2026-12-18)
+
+- Weapon rows: when the game says what kind an effect is, only the kind decides (imbues hide imbue scrolls, temporary enchants hide oils and stones). A wrongly learned enchant (the Flame imbue saved as the Wizard Oil's) kept the scroll button on the bar. Learning also only takes an effect of the item's own kind.
+
 ## 0.4.24 (2026-12-18)
 
 - The fight plan never spaces gems and potions closer than 2 minutes or the robe closer than 5 (the game reported the robe as 60 s, so the plan was too optimistic).
