@@ -268,6 +268,12 @@ local function BaseCooldown(id)
     end
     return id == 14152 and 300 or 120
 end
+-- The game's number was seen too short in game (the robe read 60 s): never plan a step
+-- sooner than 2 minutes, the robe never sooner than its 5.
+local function PlanCooldown(id)
+    if id == 14152 then return 300 end
+    return math.max(120, BaseCooldown(id))
+end
 
 -- The fight's whole sequence, for the macro written as combat starts. A castsequence
 -- can't skip a step or be changed in combat: after one round it went back to a gem
@@ -275,7 +281,7 @@ end
 -- ahead: each press uses the step that is ready first (ties in your step order), with
 -- the item you will still have (gems and potions get used up, the robe doesn't),
 -- until the macro is full or 10 minutes are planned.
-local function Timeline(key)
+local function Timeline(key, room)
     local steps, worn = {}, {}
     for _, step in ipairs(ns.Steps(key)) do
         if step.on then
@@ -293,7 +299,7 @@ local function Timeline(key)
                 worn[#worn + 1] = "item:" .. order[1] -- used by its own /use line
             elseif #order > 0 then
                 steps[#steps + 1] = { order = order, left = left, ready = CooldownLeft(order[1]),
-                    cd = BaseCooldown(order[1]) }
+                    cd = PlanCooldown(order[1]) }
             end
         end
     end
@@ -310,7 +316,7 @@ local function Timeline(key)
         if not pick or pick.ready > 600 then break end
         local entry = "item:" .. item
         size = size + #entry + 2
-        if size > 200 then break end
+        if size > (room or 200) then break end
         list[#list + 1] = entry
         pick.left[item] = pick.left[item] - 1
         t = math.max(t, pick.ready)
@@ -327,13 +333,15 @@ function ns.BuildMacro(key)
         local _, soonest = ns.Plan(key)
         -- worn items (the robe) are not in the sequence: their own /use line fires them
         -- whenever they are ready, so they never wait behind a gem or a potion
-        local list, worn = Timeline(key)
+        local reset = tonumber(ns.db.resetSeconds) or 0
+        local when = reset > 0 and ("combat/" .. reset) or "combat"
+        local _, worn = Timeline(key, 0)
         local text = "#showtooltip"
         for _, w in ipairs(worn) do text = text .. "\n/use " .. w end
+        -- the macro may hold 255 characters
+        local list = Timeline(key, 255 - #text - #("\n/castsequence reset=" .. when .. " ") + 2)
         if #list == 1 then text = text .. "\n/use " .. list[1]
         elseif #list > 1 then
-            local reset = tonumber(ns.db.resetSeconds) or 0
-            local when = reset > 0 and ("combat/" .. reset) or "combat"
             text = text .. "\n/castsequence reset=" .. when .. " " .. table.concat(list, ", ")
         end
         return text, soonest

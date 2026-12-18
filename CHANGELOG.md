@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.4.24 (2026-12-18)
+
+- The fight plan never spaces gems and potions closer than 2 minutes or the robe closer than 5 (the game reported the robe as 60 s, so the plan was too optimistic).
+- The macro is kept within 255 characters whatever the reset time or the number of worn items.
+
 ## 0.4.23 (2026-12-18)
 
 - One step mode: worn items (the Robe of the Archmage) get their own /use line before the sequence, so a press uses the robe whenever it is ready instead of waiting behind a gem or potion in the plan. When the robe is ready, that press also uses the next gem or potion.
