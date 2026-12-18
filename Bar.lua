@@ -148,11 +148,20 @@ local function IdSet(list)
     return set
 end
 
+-- Imbue scrolls make imbues; oils and stones make temporary enchants.
+local function WantKind(entry)
+    for _, id in ipairs(entry.items) do
+        local n = not ns.IsSpell(id) and ns.NameOf(id)
+        if type(n) == "string" and n:lower():find("imbue") then return "imbue" end
+    end
+    return "temp"
+end
+
 -- Which enchant each oil/stone/scroll puts on the weapon is learned: you click it on the
 -- bar, and the new enchant that shows up on that hand within 30 s is its own (db.enchantOf).
 function ns.NoteWeaponUse(itemId, offHand)
     if not itemId or ns.IsSpell(itemId) then return end
-    ns.lastWeaponUse = { id = itemId, offHand = offHand and true or false,
+    ns.lastWeaponUse = { id = itemId, offHand = offHand and true or false, kind = WantKind({ items = { itemId } }),
         before = IdSet(HandEffects(offHand)), t = GetTime() }
 end
 
@@ -163,7 +172,10 @@ local function Learn()
     local list = HandEffects(u.offHand)
     if not list then return end
     local new
-    for _, e in ipairs(list) do if e.id and not u.before[e.id] then new = e.id end end
+    local want = u.kind
+    for _, e in ipairs(list) do
+        if e.id and not u.before[e.id] and (e.kind == nil or want == nil or e.kind == want) then new = e.id end
+    end
     if new then
         ns.db.enchantOf = ns.db.enchantOf or {}
         -- an enchant belongs to one item: forget it on any other item
@@ -171,15 +183,6 @@ local function Learn()
         ns.db.enchantOf[u.id] = new
         ns.lastWeaponUse = nil
     end
-end
-
--- Imbue scrolls make imbues; oils and stones make temporary enchants.
-local function WantKind(entry)
-    for _, id in ipairs(entry.items) do
-        local n = not ns.IsSpell(id) and ns.NameOf(id)
-        if type(n) == "string" and n:lower():find("imbue") then return "imbue" end
-    end
-    return "temp"
 end
 
 -- Does the entry's hand (main, or off with entry.offHand) have this row's effect on it?
@@ -198,8 +201,12 @@ local function WeaponEnchanted(entry)
     end
     local want = WantKind(entry)
     for _, e in ipairs(list) do
-        if e.id and mine[e.id] then return true end
-        if not (e.id and other[e.id]) and (e.kind == nil or e.kind == want) then return true end
+        if e.kind then
+            -- the game says what kind it is: an imbue hides imbue scrolls, a temporary
+            -- enchant hides oils and stones; what was learned doesn't matter
+            if e.kind == want then return true end
+        elseif e.id and mine[e.id] then return true
+        elseif not (e.id and other[e.id]) then return true end
     end
     return false
 end
