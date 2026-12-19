@@ -1,5 +1,13 @@
 # OKS Mana
 
+## 0.5.12 (2026-12-19)
+
+- Tracker "Use items on click": clicks now work with the game's "cast on key down" setting.
+- No blocked actions when the option is ticked or the UI reloads during a fight: the tracker waits for the fight to end.
+- Moving the tracker or the bar is off in combat (a drag in progress stops when combat starts).
+- After turning "Use items on click" off, the tracker still updates in combat.
+- Sum rows keep their total and mark in combat even when the row's pick changes.
+
 ## 0.5.11 (2026-12-19)
 
 - Tracker: new option "Use items on click" (Tracker tab, Show). Left click uses the item (oils and stones go on the main hand), right click still opens the where-it-shows menu. While it is on, the tracker can't move or change its icons in combat: counts, marks and cooldowns still update, new or used-up items show after the fight.
