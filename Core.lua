@@ -70,7 +70,7 @@ local DEFAULTS = {
     barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
     barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
     barCdNumbers = true, barCdSize = 0, barTooltips = true,
-    trackShown = true, trackMana = true, trackHealth = true, trackEmpty = false, trackSize = 28,
+    trackShown = true, trackMana = true, trackHealth = true, trackClick = false, trackEmpty = false, trackSize = 28,
     trackSpacing = 3, trackBorder = 1, trackAlpha = 100, trackShowCount = true, trackCountSize = 0, trackFont = "Default",
     trackCdNumbers = false, trackCdShown = true, trackTooltips = true, trackOneLine = false, trackGrowY = "DOWN",
     trackMarkMana = true, trackMarkHealth = true, trackManaColor = "blue", trackHealthColor = "red",
