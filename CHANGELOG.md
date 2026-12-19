@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.4 (2026-12-19)
+
+- Tracker: right click any item to choose where it shows: on or off, and Rest, World, Dungeon, Raid, BG, Solo, Party, Raid grp. Only the tracker uses these; your macros still use the item. While the tracker is unlocked, hidden items show greyed so you can click them. "Show every item everywhere again" in the Tracker tab clears it all. The tracker also redraws when you change zone or group, in combat too.
+
 ## 0.5.3 (2026-12-19)
 
 - New Tracker tab in /okm (also /okm tracker) with its own settings: what it shows (mana steps, health steps, bar buttons, items you have none of), hide in combat or only in combat, size, spacing, border, opacity, count and its size, font, cooldown swipe and numbers, tooltips, rows or one line, grow up or down, the next-press marks for each macro with their colours, the arrow and the gold edge. It has its own lock, separate from the bar.
