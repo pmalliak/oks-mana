@@ -621,6 +621,7 @@ local function Build()
         { { "AUTO", "Auto" }, { "UP", "Up" }, { "DOWN", "Down" }, { "LEFT", "Left" }, { "RIGHT", "Right" } })
     NumBox("Cooldown size (0 = auto)", 180, -162, "barCdSize", 0, 40)
     BarCheck("Hide in combat", 12, -186, "barHideCombat")
+    NumBox("Buff buttons back with under (min, 0 = off)", 180, -186, "barBuffWarn", 0, 60)
 
     -- Tracker tab: Show switches on top, then the Items page (its own rows) or the Look page
     trackOpts = CreateFrame("Frame", nil, win)

@@ -243,11 +243,16 @@ HANDS[0][2] = { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft =
 TICKER(); RunTimers(); assert(not oilBtn(), "Flame + oil: oil hidden")
 ns.db.enchantOf = {}; HANDS[0] = { { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 5 } }
 TICKER(); RunTimers(); assert(oilBtn(), "nothing learned, only an imbue: oil (temp) shown")
-HANDS[0][2] = { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 5 }
+HANDS[0][2] = { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 3600000 }
 TICKER(); RunTimers(); assert(not oilBtn(), "nothing learned, temp enchant: oil hidden")
+-- under 5 minutes left: the button is back with a countdown
+HANDS[0][2].timeLeft = 200000; TICKER(); RunTimers(); assert(oilBtn(), "oil running out: shown")
+ns.BuffCountdown(); assert(oilBtn().left:GetText():find("^3:"), "countdown " .. tostring(oilBtn().left:GetText()))
+ns.db.barBuffWarn = 0; TICKER(); RunTimers(); assert(not oilBtn(), "warning off: hidden"); ns.db.barBuffWarn = 5
+HANDS[0][2].timeLeft = 3600000
 -- wrongly learned (oil = the imbue's id): the game's kinds still decide
 ns.db.enchantOf = { [20750] = 8716 }
-HANDS[0] = { { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 5 }, { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 5 } }
+HANDS[0] = { { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 3600000 }, { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 3600000 } }
 TICKER(); RunTimers(); assert(not oilBtn(), "oil hidden by temp")
 local gn = C_Item.GetItemNameByID; C_Item.GetItemNameByID = function(id) if id == 277500 then return "Scroll of Imbue Greater Flame" end return gn(id) end
 assert(ns.Buffed({ items = { 277500 }, buffHide = true }), "scroll hidden by imbue")

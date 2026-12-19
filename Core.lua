@@ -69,7 +69,7 @@ local DEFAULTS = {
     barShown = true, barLocked = false, barSize = 32, barPerRow = 12, barHideEmpty = true, barHideCombat = false,
     barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
     barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
-    barCdNumbers = true, barCdSize = 0, barTooltips = true,
+    barCdNumbers = true, barCdSize = 0, barTooltips = true, barBuffWarn = 5,
     trackShown = true, trackMana = true, trackHealth = true, trackClick = false, trackEmpty = false, trackSize = 28,
     trackSpacing = 3, trackBorder = 1, trackAlpha = 100, trackShowCount = true, trackCountSize = 0, trackFont = "Default",
     trackCdNumbers = false, trackCdShown = true, trackTooltips = true, trackOneLine = false, trackGrowY = "DOWN",

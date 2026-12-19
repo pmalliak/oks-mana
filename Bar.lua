@@ -46,20 +46,22 @@ local function Secret(v) return issecretvalue and issecretvalue(v) end
 local function PlayerBuffs()
     local names, ids = {}, {}
     for i = 1, 255 do
-        local name, sid
+        local name, sid, exp
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
             if not a then break end
-            name, sid = a.name, a.spellId
+            name, sid, exp = a.name, a.spellId, a.expirationTime
         elseif UnitBuff then
             local r = { UnitBuff("player", i) }
             if not r[1] then break end
-            name, sid = r[1], r[10]
+            name, sid, exp = r[1], r[10], r[6]
         else
             break
         end
-        if type(name) == "string" and not Secret(name) then names[name:lower()] = true end
-        if type(sid) == "number" and not Secret(sid) then ids[sid] = true end
+        -- value: when it runs out (GetTime clock), math.huge for no end or can't tell
+        if type(exp) ~= "number" or Secret(exp) or exp <= 0 then exp = math.huge end
+        if type(name) == "string" and not Secret(name) then names[name:lower()] = exp end
+        if type(sid) == "number" and not Secret(sid) then ids[sid] = exp end
     end
     return names, ids
 end
@@ -121,7 +123,7 @@ local function HandEffects(offHand)
                     if has and left > 0 then
                         local id = e.enchantID
                         if not Readable(id) or type(id) ~= "number" or id == 0 then id = nil end
-                        out[#out + 1] = { id = id,
+                        out[#out + 1] = { id = id, ends = GetTime() + left / 1000,
                             kind = (kind == ET.Imbue and "imbue") or (kind == ET.Temporary and "temp") or nil }
                     end
                 end
@@ -192,7 +194,7 @@ end
 local function WeaponEnchanted(entry)
     Learn()
     local list = HandEffects(entry.offHand)
-    if not list then return true end
+    if not list then return math.huge end
     local known = ns.db and ns.db.enchantOf or {}
     local mine, other = {}, {}
     for item, e in pairs(known) do other[e] = true end
@@ -204,9 +206,9 @@ local function WeaponEnchanted(entry)
         if e.kind then
             -- the game says what kind it is: an imbue hides imbue scrolls, a temporary
             -- enchant hides oils and stones; what was learned doesn't matter
-            if e.kind == want then return true end
-        elseif e.id and mine[e.id] then return true
-        elseif not (e.id and other[e.id]) then return true end
+            if e.kind == want then return e.ends or math.huge end
+        elseif e.id and mine[e.id] then return e.ends or math.huge
+        elseif not (e.id and other[e.id]) then return e.ends or math.huge end
     end
     return false
 end
@@ -229,17 +231,39 @@ function ns.WeaponInfo()
         #parts > 0 and table.concat(parts, ", ") or "nothing yet")
 end
 
+-- When the entry's buff (or weapon effect) runs out, on the GetTime clock: math.huge
+-- when it has no end or the game can't tell, nil when you don't have it.
+function ns.BuffEnds(entry)
+    local names, ids = PlayerBuffs()
+    local best
+    for _, w in ipairs(ns.BuffWords(entry)) do
+        local ends
+        if w == "weapon" then ends = WeaponEnchanted(entry) or nil
+        elseif type(w) == "number" then ends = ids[w]
+        elseif type(w) == "string" then ends = names[w] end
+        if ends and (not best or ends > best) then best = ends end
+    end
+    return best
+end
+
+-- Seconds before the end when the button shows again (Bar tab: "Show again under", minutes).
+local function WarnSeconds() return math.max(0, tonumber(ns.db and ns.db.barBuffWarn) or 0) * 60 end
+
+-- Hidden while buffed, unless the buff ends within the warning time: then the button is
+-- back, with a countdown on it (ns.BuffSoon gives the end time).
 function ns.Buffed(entry)
     if not entry.buffHide then return false end
-    local names, ids = PlayerBuffs()
-    for _, w in ipairs(ns.BuffWords(entry)) do
-        if w == "weapon" then
-            if WeaponEnchanted(entry) then return true end
-        elseif (type(w) == "number" and ids[w]) or (type(w) == "string" and names[w]) then
-            return true
-        end
-    end
-    return false
+    local ends = ns.BuffEnds(entry)
+    if not ends then return false end
+    local warn = WarnSeconds()
+    if warn > 0 and ends ~= math.huge and ends - GetTime() <= warn then return false end
+    return true
+end
+function ns.BuffSoon(entry)
+    if not entry.buffHide then return nil end
+    local ends = ns.BuffEnds(entry)
+    local warn = WarnSeconds()
+    if ends and ends ~= math.huge and warn > 0 and ends - GetTime() <= warn and ends > GetTime() then return ends end
 end
 
 -- Weapon oils and imbues run out with no event: look every 15 s (out of combat) and
@@ -296,6 +320,22 @@ local bar, mover, flyout, holder
 local combatDriver = false
 local auraWaiting = false -- a buff changed while the picker was open
 local buttons = {}
+
+-- The countdown text: plain text from a time saved out of combat, so it also runs in combat.
+function ns.BuffCountdown()
+    local now = GetTime()
+    for _, b in ipairs(buttons) do
+        local left = b.buffEnds and b.buffEnds - now
+        if left and left > 0 and b:IsShown() then
+            b.left:SetText(left >= 60 and ("%d:%02d"):format(math.floor(left / 60), math.floor(left % 60)) or ("%ds"):format(math.floor(left)))
+            b.left:Show()
+        else
+            b.left:Hide()
+        end
+    end
+end
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, function() if ns.BuffCountdown then pcall(ns.BuffCountdown) end end) end
+
 local flyButtons = {}
 
 -- The item a bar button uses: the one you picked from its flyout while you still have
@@ -489,6 +529,11 @@ local function MakeButton(i)
     b.count = b:CreateFontString(nil, "OVERLAY")
     b.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    -- buff running out: minutes:seconds left, top of the icon
+    b.left = b:CreateFontString(nil, "OVERLAY")
+    b.left:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    b.left:SetPoint("TOP", 0, -2)
+    b.left:SetTextColor(1, 0.55, 0.2)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     -- small arrow on the edge the picker opens from: more than one item to choose
     b.more = b:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -775,9 +820,13 @@ function ns.BarUpdate()
         b:Show()
         Count(b)
         Cooldown(b)
+        b.buffEnds = ns.BuffSoon(e.entry)
+        b.left:SetFont(FontPath(), math.max(9, math.floor(size * 0.32)), "OUTLINE")
     end
+    ns.BuffCountdown()
     for i = #list + 1, #buttons do
         buttons[i].itemId = nil
+        buttons[i].buffEnds = nil
         buttons[i]:Hide()
     end
     local n = math.max(1, #list)
