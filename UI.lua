@@ -246,11 +246,6 @@ local function RefreshRows()
     local steps = ns.Steps()
     local isBar = ns.LISTS[ns.view].isBar
     local planned = {}
-    if isTracker then
-        win:SetHeight(60 + 380 + 40)
-        win:SetScale(1)
-        return
-    end
     if isBar then
         local place, group = ns.Context()
         for _, entry in ipairs(steps) do
@@ -353,6 +348,11 @@ function ns.RefreshUI()
     skipBox:SetChecked(ns.db.skipCooldown)
     minimapBox:SetChecked(ns.db.minimap)
     if not resetBox:HasFocus() then resetBox:SetText(tostring(ns.db.resetSeconds or 0)) end
+    if isTracker then
+        win:SetHeight(60 + 380 + 40)
+        win:SetScale(1)
+        return
+    end
     if isBar then
         local place, group = ns.Context()
         local names = {}
