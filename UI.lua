@@ -17,7 +17,10 @@ local WIDTH, ROW_H, ICON = 506, 50, 20
 local win, selected, input = nil, nil, nil
 local rowsBy = {} -- [view] = rows
 local BAR_ROW_H = 72
-local function Val(field) return ns.TrackFieldValue and ns.TrackFieldValue(field) or ns.db[field] end
+local function Val(field) -- false is a real value, so no "and/or" here
+    if ns.TrackFieldValue then return ns.TrackFieldValue(field) end
+    return ns.db[field]
+end
 local function BarLike() return ns.LISTS[ns.view].isBar or ns.LISTS[ns.view].isTracker end
 local function RowH() return BarLike() and BAR_ROW_H or ROW_H end
 local tabs, drag = {}, nil
