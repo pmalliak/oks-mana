@@ -288,6 +288,52 @@ ns.db.trackLocked = true; ns.db.trackOneLine = false; ns.db.trackGrowY = "DOWN"
 ns.db.trackHide = { [8008] = { off = true } }; assert(ns.TrackHiddenHere(8008)); ns.TrackerUpdate()
 ns.db.trackHide = { [8008] = { world = true } }; INSTANCE = { false, "none" }; assert(ns.TrackHiddenHere(8008) == (ns.Context() == "world"))
 ns.db.trackHide = nil
+-- 0.5.7: the tracker's own rows and order
+ns.db.trackShown = true; ns.db.trackLocked = true; ns.db.trackEmpty = false
+local rows = ns.db.trackItems
+local refs = 0; for _, r in ipairs(rows) do if r.ref then refs = refs + 1 end end
+eq(refs, #ns.Steps("mana") + #ns.Steps("health"), "one row per macro step")
+for _, r in ipairs(rows) do assert(r.ref, "no bar rows in the tracker") end
+local function T() ns.TrackerUpdate(); return table.concat(ns.TrackerItems(), ",") end
+local before = T(); print("tracker before: " .. before)
+local manaFirst = ns.Steps("mana")[1].key
+ns.view = "tracker"; ns.trackPage = "items"; ns.RefreshUI()
+ns.MoveStep(1, 1); RunTimers()
+eq(ns.Steps("mana")[1].key, manaFirst, "moving in the tracker leaves the macro alone")
+assert(T() ~= before or #ns.TrackerItems() < 2, "tracker order changed")
+ns.MoveStep(2, -1); RunTimers(); eq(T(), before, "moved back")
+-- ref rows: no delete, no item edits
+local n = #rows; ns.RemoveStep(1); eq(#ns.db.trackItems, n, "ref rows are not deleted")
+ns.AddToStep(1, 777); eq(#ns.db.trackItems[1].items, 0)
+-- own row
+BAGS[13512] = 2; ns.AddStep(13512); RunTimers()
+eq(#ns.db.trackItems, n + 1); assert(not ns.db.trackItems[n + 1].ref)
+assert(T():find("13512"), "own item shown")
+-- same item twice shows once
+BAGS[13444] = 3; ns.AddStep(13444); RunTimers()
+local count = 0; for _, id in ipairs(ns.TrackerItems()) do if id == 13444 then count = count + 1 end end
+eq(count, 1, "shown once")
+ns.RemoveStep(#ns.db.trackItems); RunTimers()
+-- row chips hide a row here
+local place = ns.Context(); ns.db.trackItems[n + 1].hide = { [place] = true }
+assert(not T():find("13512"), "hidden here"); ns.db.trackItems[n + 1].hide = {}
+-- sum: one icon with the total
+BAGS[13511] = 1; ns.AddToStep(n + 1, 13511); ns.ToggleSumCount(n + 1); RunTimers()
+local ids = ns.TrackerItems(); local has = 0
+for _, id in ipairs(ids) do if id == 13512 or id == 13511 then has = has + 1 end end
+eq(has, 1, "sum shows one icon")
+-- new mana step joins the tracker, removed step leaves
+ns.view = "mana"; BAGS[55555] = 1; ns.AddStep(55555); RunTimers()
+local found; for _, r in ipairs(ns.db.trackItems) do if r.ref == "mana" and ns.TrackSource(r).items[1] == 55555 then found = true end end
+assert(found, "new step tracked")
+ns.RemoveStep(#ns.Steps("mana")); RunTimers()
+for _, r in ipairs(ns.db.trackItems) do assert(not r.ref or ns.TrackSource(r), "stale ref left") end
+-- mana rows off
+ns.db.trackMana = false; T(); for _, id in ipairs(ns.TrackerItems()) do assert(id ~= 8008, "mana off") end
+ns.db.trackMana = true
+-- look page and reset
+ns.view = "tracker"; ns.trackPage = "look"; ns.RefreshUI(); ns.trackPage = "items"; ns.RefreshUI()
+ns.ResetSteps("tracker"); RunTimers(); for _, r in ipairs(ns.db.trackItems) do assert(r.ref) end
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()
 print("tracker done")

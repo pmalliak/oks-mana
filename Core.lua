@@ -13,7 +13,7 @@ ns.LISTS = {
     health = { macro = "OKSHealth", field = "healthSteps", label = "Health" },
 }
 ns.LISTS.bar = { field = "barItems", label = "Bar", isBar = true }
-ns.LISTS.tracker = { field = "barItems", label = "Tracker", isTracker = true } -- settings only
+ns.LISTS.tracker = { field = "trackItems", label = "Tracker", isTracker = true } -- its own rows (TrackSync)
 ns.ORDER = { "mana", "health" }        -- the lists that are macros
 ns.TABS = { "mana", "health", "bar", "tracker" }  -- the window's tabs
 ns.MACRO = "OKSMana"
@@ -70,11 +70,13 @@ local DEFAULTS = {
     barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
     barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
     barCdNumbers = true, barCdSize = 0, barTooltips = true,
-    trackShown = true, trackMana = true, trackHealth = true, trackBar = false, trackEmpty = false, trackSize = 28,
+    trackShown = true, trackMana = true, trackHealth = true, trackEmpty = false, trackSize = 28,
     trackSpacing = 3, trackBorder = 1, trackAlpha = 100, trackShowCount = true, trackCountSize = 0, trackFont = "Default",
     trackCdNumbers = false, trackCdShown = true, trackTooltips = true, trackOneLine = false, trackGrowY = "DOWN",
     trackMarkMana = true, trackMarkHealth = true, trackManaColor = "blue", trackHealthColor = "red",
     trackGold = true, trackArrow = true, trackLocked = true, trackHideCombat = false, trackCombatOnly = false,
+    trackUseBar = true, trackPerRow = 12, trackGrowX = "RIGHT", trackBorderColor = "black", trackBackdrop = false,
+    trackCdSize = 0, trackGroupRows = false,
     minimapAngle = 215,
 }
 
@@ -98,8 +100,51 @@ end
 
 function ns.ResetSteps(key)
     local list = ns.LISTS[key or ns.view]
+    if list.isTracker then
+        ns.db.trackItems = {}
+        ns.TrackSync()
+        ns.Changed()
+        return
+    end
     ns.db[list.field] = CopySteps(list.defaults)
     ns.Changed()
+end
+
+-- Tracker rows (db.trackItems): your own rows { key, name, on, hide, items, smallFirst,
+-- sumCount } and one row per Mana and Health step { ref = "mana", key = stepKey, on, hide }.
+-- A ref row takes its items from that step; only its place and visibility are the tracker's.
+-- New steps join after the last row of their tab, removed steps leave.
+function ns.TrackSync()
+    local db = ns.db
+    if not db then return end
+    if type(db.trackItems) ~= "table" then db.trackItems = {} end
+    local rows, have = db.trackItems, {}
+    for i = #rows, 1, -1 do
+        local r = rows[i]
+        if r.ref then
+            local id = r.ref .. ":" .. tostring(r.key)
+            if not ns.TrackSource(r) or have[id] then table.remove(rows, i) else have[id] = true end
+        end
+    end
+    for _, key in ipairs(ns.ORDER) do
+        for _, s in ipairs(ns.Steps(key) or {}) do
+            local id = key .. ":" .. tostring(s.key)
+            if s.key and not have[id] then
+                local at = #rows + 1
+                for i, r in ipairs(rows) do if r.ref == key then at = i + 1 end end
+                table.insert(rows, at, { ref = key, key = s.key, on = true, hide = {}, items = {} })
+                have[id] = true
+            end
+        end
+    end
+end
+
+-- The step a tracker row reads its items from: the macro step for ref rows, else itself.
+function ns.TrackSource(row)
+    if not row.ref then return row end
+    for _, s in ipairs(ns.Steps(row.ref) or {}) do
+        if s.key == row.key then return s end
+    end
 end
 
 -- API wrappers: Forever has the C_ namespaced calls, older names kept as a fallback.
@@ -429,6 +474,7 @@ end
 
 -- Settings changed: rebuild and redraw.
 function ns.Changed()
+    if ns.TrackSync then ns.TrackSync() end
     ns.Update()
     if ns.RefreshUI then ns.RefreshUI() end
 end
@@ -460,7 +506,7 @@ end
 
 function ns.AddStep(id)
     local name = ns.NameOf(id)
-    local hide = ns.LISTS[ns.view].isBar and {} or nil
+    local hide = (ns.LISTS[ns.view].isBar or ns.LISTS[ns.view].isTracker) and {} or nil
     table.insert(ns.Steps(), { key = "custom" .. id .. "_" .. time(), name = name, on = true, hide = hide, items = { id } })
     ns.Changed()
 end
@@ -468,6 +514,10 @@ end
 function ns.AddToStep(index, id)
     local step = ns.Steps()[index]
     if not step then return end
+    if step.ref then
+        print("|cffffd100OKS Mana:|r this row follows the " .. ns.LISTS[step.ref].label .. " tab; add items there, or add a new row here.")
+        return
+    end
     for _, have in ipairs(step.items) do if have == id then return end end
     table.insert(step.items, id)
     ns.Changed()
@@ -475,14 +525,14 @@ end
 
 function ns.RemoveItem(index, pos)
     local step = ns.Steps()[index]
-    if not step then return end
+    if not step or step.ref then return end
     table.remove(step.items, pos)
     if #step.items == 0 then table.remove(ns.Steps(), index) end
     ns.Changed()
 end
 
 function ns.MoveItem(index, pos, delta)
-    local items = ns.Steps()[index] and ns.Steps()[index].items
+    local items = ns.Steps()[index] and not ns.Steps()[index].ref and ns.Steps()[index].items
     local to = pos + delta
     if not items or to < 1 or to > #items then return end
     items[pos], items[to] = items[to], items[pos]
@@ -498,6 +548,8 @@ function ns.MoveStep(index, delta)
 end
 
 function ns.RemoveStep(index)
+    local step = ns.Steps()[index]
+    if step and step.ref then return end -- mana and health rows: switch off instead
     table.remove(ns.Steps(), index)
     ns.Changed()
 end
@@ -529,6 +581,8 @@ f:SetScript("OnEvent", function(self, event, arg1)
             end
             ns.db.restSplit = true
         end
+        ns.db.trackBar = nil -- 0.5.7: the tracker has its own rows, bar buttons are no longer in it
+        ns.TrackSync()
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         if ns.BuildMinimap then ns.BuildMinimap() end
