@@ -33,6 +33,19 @@ local LOOK_KEYS = { "Size", "PerRow", "Spacing", "GrowX", "GrowY", "Border", "Bo
 function ns.TrackLookEdit(field)
     for _, k in ipairs(LOOK_KEYS) do if field == "track" .. k then ns.TrackOwnLook(); return end end
 end
+-- The value a settings field shows: the bar's while the tracker uses the bar's look.
+function ns.TrackFieldValue(field)
+    local db = ns.db
+    if db.trackUseBar then
+        for _, k in ipairs(LOOK_KEYS) do
+            if field == "track" .. k then
+                local v = db["bar" .. k]
+                if v ~= nil then return v end
+            end
+        end
+    end
+    return db[field]
+end
 function ns.TrackOwnLook()
     local db = ns.db
     if not db.trackUseBar then return end

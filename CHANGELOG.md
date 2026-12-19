@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.5.9 (2026-12-19)
+
+- Tracker Look page shows the values the tracker really uses: the bar's while "Same look as the consumable bar" is ticked. Typing the same value again no longer gets lost.
+- Unticking "Same look as the consumable bar" starts the tracker's own look from the bar's values, so old saved sizes don't come back.
+
 ## 0.5.8 (2026-12-19)
 
 - Tracker Look page: changing size, spacing, font or any other look setting now switches off "Same look as the consumable bar" by itself, starting from the bar's values, so the change shows at once.
