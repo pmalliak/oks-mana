@@ -1,5 +1,11 @@
 # OKS Mana
 
+## 0.5.8 (2026-12-19)
+
+- Tracker Look page: changing size, spacing, font or any other look setting now switches off "Same look as the consumable bar" by itself, starting from the bar's values, so the change shows at once.
+- Sum on a tracker row: the one icon gets the next press mark when the macro's next press is any item of that row.
+- Mana and Health rows in the tracker: the item tooltip no longer offers shift/ctrl/right click (their items follow those tabs).
+
 ## 0.5.7 (2026-12-19)
 
 - Tracker has its own rows and its own order (Tracker tab, Items page). Mana and Health steps are rows there you can move, switch off or hide by place, without touching the macros. Add any other item as a new row, like on the Bar tab.
