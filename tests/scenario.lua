@@ -282,6 +282,9 @@ GetMacroItem = function(name) if name == "OKSMana" then return "Item8008" end en
 ns.TrackerUpdate()
 local qarg; QueryCastSequence = function(a) qarg = a; return 2, "item:13444", nil end; ns.TrackerUpdate()
 assert(qarg and qarg:find("^reset=combat"), "whole argument: " .. tostring(qarg))
-SlashCmdList.OKSMANA("tracker"); RunTimers(); assert(not ns.db.trackShown)
+SlashCmdList.OKSMANA("tracker"); RunTimers(); eq(ns.view, "tracker"); ns.RefreshUI()
+ns.db.trackOneLine = true; ns.db.trackGrowY = "UP"; ns.db.trackLocked = false; ns.TrackerUpdate()
+ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
+ns.view = "mana"; ns.RefreshUI()
 print("tracker done")
 

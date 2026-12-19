@@ -337,8 +337,8 @@ function ns.FontNames()
     return names
 end
 
-local function FontPath()
-    local name = ns.db.barFont
+local function FontPath(which)
+    local name = which or ns.db.barFont
     local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
     if name and name ~= "Default" and LSM and LSM.Fetch then
         local path = LSM:Fetch("font", name, true)

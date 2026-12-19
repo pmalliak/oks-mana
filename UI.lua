@@ -19,7 +19,7 @@ local rowsBy = {} -- [view] = rows
 local BAR_ROW_H = 72
 local function RowH() return ns.LISTS[ns.view].isBar and BAR_ROW_H or ROW_H end
 local tabs, drag = {}, nil
-local trackBox, trackBarBox
+local trackOpts, listParts = nil, {}
 local modeSeq, modeAll, skipBox, minimapBox, resetBox, preview, listHolder, listScroll, listThumb
 local macroOpts, barOpts, pvLabel, stepsLabel
 local barChecks, barNums, barCycles, growBtns = {}, {}, {}, {}
@@ -239,9 +239,18 @@ local function MakeRow(i, isBar)
 end
 
 local function RefreshRows()
+    if ns.LISTS[ns.view].isTracker then
+        for _, list in pairs(rowsBy) do for _, r in ipairs(list) do r:Hide() end end
+        return
+    end
     local steps = ns.Steps()
     local isBar = ns.LISTS[ns.view].isBar
     local planned = {}
+    if isTracker then
+        win:SetHeight(60 + 330 + 40)
+        win:SetScale(1)
+        return
+    end
     if isBar then
         local place, group = ns.Context()
         for _, entry in ipairs(steps) do
@@ -316,10 +325,17 @@ function ns.RefreshUI()
     RefreshRows()
     for key, t in pairs(tabs) do t:SetOn(key == ns.view) end
     local isBar = ns.LISTS[ns.view].isBar
-    macroOpts:SetShown(not isBar)
+    local isTracker = ns.LISTS[ns.view].isTracker
+    macroOpts:SetShown(not isBar and not isTracker)
     barOpts:SetShown(isBar)
-    if isBar then
-        drag.label:SetText(ns.db.barLocked and "Unlock the bar to move it" or "Lock the bar")
+    trackOpts:SetShown(isTracker)
+    for _, part in ipairs(listParts) do part:SetShown(not isTracker) end
+    if isBar or isTracker then
+        if isTracker then
+            drag.label:SetText(ns.db.trackLocked and "Unlock the tracker to move it" or "Lock the tracker")
+        else
+            drag.label:SetText(ns.db.barLocked and "Unlock the bar to move it" or "Lock the bar")
+        end
         for field, c in pairs(barChecks) do c:SetChecked(ns.db[field]) end
         for field, e in pairs(barNums) do if not e:HasFocus() then e:SetText(tostring(ns.db[field] or "")) end end
         for field, b in pairs(barCycles) do
@@ -336,8 +352,6 @@ function ns.RefreshUI()
     modeAll:SetOn(ns.db.mode == "all")
     skipBox:SetChecked(ns.db.skipCooldown)
     minimapBox:SetChecked(ns.db.minimap)
-    trackBox:SetChecked(ns.db.trackShown)
-    trackBarBox:SetChecked(ns.db.trackBar)
     if not resetBox:HasFocus() then resetBox:SetText(tostring(ns.db.resetSeconds or 0)) end
     if isBar then
         local place, group = ns.Context()
@@ -423,17 +437,19 @@ local function Build()
     for _, key in ipairs(ns.TABS) do
         local k = key
         local t = Button(win, ns.LISTS[k].label, 56, 20, function() ns.view = k; selected = nil; ns.RefreshUI() end,
-            ns.LISTS[k].macro and ("Steps of the " .. ns.LISTS[k].macro .. " macro") or "The consumable bar")
-        if prev then t:SetPoint("LEFT", prev, "RIGHT", 4, 0) else t:SetPoint("TOPRIGHT", -208, -6) end
+            ns.LISTS[k].macro and ("Steps of the " .. ns.LISTS[k].macro .. " macro")
+                or (ns.LISTS[k].isTracker and "The tracker: what you carry and what the macros use next") or "The consumable bar")
+        if prev then t:SetPoint("LEFT", prev, "RIGHT", 4, 0) else t:SetPoint("TOPRIGHT", -268, -6) end
         tabs[k] = t
         prev = t
     end
     drag = Button(win, "Drag the macro to your bars", WIDTH - 24, 24, function()
-        if ns.LISTS[ns.view].isBar then ns.db.barLocked = not ns.db.barLocked; ns.Changed() else ns.PickupMacro() end
+        if ns.LISTS[ns.view].isTracker then ns.db.trackLocked = not ns.db.trackLocked; ns.Changed()
+        elseif ns.LISTS[ns.view].isBar then ns.db.barLocked = not ns.db.barLocked; ns.Changed() else ns.PickupMacro() end
     end, "Macro tabs: drop the macro on an action bar. Bar tab: lock or unlock the bar.")
     drag:SetPoint("TOPLEFT", 12, -36)
     drag:RegisterForDrag("LeftButton")
-    drag:SetScript("OnDragStart", function() if not ns.LISTS[ns.view].isBar then ns.PickupMacro() end end)
+    drag:SetScript("OnDragStart", function() if ns.LISTS[ns.view].macro then ns.PickupMacro() end end)
 
     macroOpts = CreateFrame("Frame", nil, win)
     macroOpts:SetPoint("TOPLEFT", 0, -60)
@@ -442,16 +458,17 @@ local function Build()
     barOpts:SetPoint("TOPLEFT", 0, -60)
     barOpts:SetSize(WIDTH, 204)
 
+    local optParent = barOpts
     local function BarCheck(label, x, y, field)
-        local c = Check(barOpts, label, function() ns.db[field] = not ns.db[field]; ns.Changed() end)
+        local c = Check(optParent, label, function() ns.db[field] = not ns.db[field]; ns.Changed() end)
         c:SetPoint("TOPLEFT", x, y)
         barChecks[field] = c
     end
     local function NumBox(label, x, y, field, lo, hi)
-        local l = Text(barOpts, 12)
+        local l = Text(optParent, 12)
         l:SetPoint("TOPLEFT", x, y)
         l:SetText(label)
-        local e = CreateFrame("EditBox", nil, barOpts, TEMPLATE)
+        local e = CreateFrame("EditBox", nil, optParent, TEMPLATE)
         e:SetSize(36, 20)
         e:SetPoint("LEFT", l, "RIGHT", 6, 0)
         e:SetAutoFocus(false)
@@ -470,11 +487,11 @@ local function Build()
     end
     -- a button that steps through a list of { key, label } choices
     local function Cycle(label, x, y, w, field, choices)
-        local l = Text(barOpts, 12)
+        local l = Text(optParent, 12)
         l:SetPoint("TOPLEFT", x, y)
         l:SetText(label)
         local b
-        b = Button(barOpts, "", w, 20, function()
+        b = Button(optParent, "", w, 20, function()
             local list = type(choices) == "function" and choices() or choices
             local at = 1
             for i, c in ipairs(list) do if c[1] == ns.db[field] then at = i end end
@@ -486,13 +503,13 @@ local function Build()
         barCycles[field] = b
     end
     local function Pair(label, x, y, field, a, b)
-        local l = Text(barOpts, 12)
+        local l = Text(optParent, 12)
         l:SetPoint("TOPLEFT", x, y)
         l:SetText(label)
         local prev = l
         for _, kv in ipairs({ a, b }) do
             local v = kv[1]
-            local btn = Button(barOpts, kv[2], 50, 20, function() ns.db[field] = v; ns.Changed() end)
+            local btn = Button(optParent, kv[2], 50, 20, function() ns.db[field] = v; ns.Changed() end)
             btn:SetPoint("LEFT", prev, "RIGHT", 6, 0)
             btn.field, btn.value = field, v
             growBtns[#growBtns + 1] = btn
@@ -528,6 +545,52 @@ local function Build()
     NumBox("Cooldown size (0 = auto)", 180, -162, "barCdSize", 0, 40)
     BarCheck("Hide in combat", 12, -186, "barHideCombat")
 
+    -- Tracker tab: settings only
+    trackOpts = CreateFrame("Frame", nil, win)
+    trackOpts:SetPoint("TOPLEFT", 0, -60)
+    trackOpts:SetSize(WIDTH, 330)
+    optParent = trackOpts
+    local marks = { { "blue", "Blue" }, { "red", "Red" }, { "green", "Green" }, { "purple", "Purple" }, { "gold", "Gold" }, { "white", "White" } }
+    local function Head(text, y)
+        local h = Text(trackOpts, 12, ACCENT[1], ACCENT[2], ACCENT[3])
+        h:SetPoint("TOPLEFT", 12, y)
+        h:SetText(text)
+    end
+    Head("Show", -6)
+    BarCheck("Show the tracker", 12, -26, "trackShown")
+    BarCheck("Mana steps", 150, -26, "trackMana")
+    BarCheck("Health steps", 260, -26, "trackHealth")
+    BarCheck("Bar buttons", 380, -26, "trackBar")
+    BarCheck("Items you have none of", 12, -48, "trackEmpty")
+    BarCheck("Hide in combat", 200, -48, "trackHideCombat")
+    BarCheck("Only in combat", 330, -48, "trackCombatOnly")
+    Head("Look", -76)
+    NumBox("Size", 12, -96, "trackSize", 16, 80)
+    NumBox("Spacing", 110, -96, "trackSpacing", 0, 20)
+    NumBox("Border", 226, -96, "trackBorder", 0, 4)
+    NumBox("Opacity %", 330, -96, "trackAlpha", 10, 100)
+    BarCheck("Count", 12, -122, "trackShowCount")
+    NumBox("Size (0 = auto)", 90, -122, "trackCountSize", 0, 30)
+    Cycle("Font", 250, -122, 180, "trackFont", FontChoices)
+    BarCheck("Cooldown swipe", 12, -148, "trackCdShown")
+    BarCheck("Cooldown numbers", 150, -148, "trackCdNumbers")
+    BarCheck("Tooltips", 300, -148, "trackTooltips")
+    Pair("Layout", 12, -174, "trackOneLine", { false, "Rows" }, { true, "One line" })
+    Pair("Rows grow", 220, -174, "trackGrowY", { "DOWN", "Down" }, { "UP", "Up" })
+    Head("Marks", -204)
+    BarCheck("Mana macro's next press", 12, -224, "trackMarkMana")
+    Cycle("Color", 210, -224, 60, "trackManaColor", marks)
+    BarCheck("Health macro's next press", 12, -248, "trackMarkHealth")
+    Cycle("Color", 210, -248, 60, "trackHealthColor", marks)
+    BarCheck("Arrow on the next press", 12, -272, "trackArrow")
+    BarCheck("Gold edge: each step's pick", 210, -272, "trackGold")
+    local note = Text(trackOpts, 11, 0.6, 0.6, 0.6)
+    note:SetPoint("TOPLEFT", 12, -300)
+    note:SetWidth(WIDTH - 24)
+    note:SetWordWrap(true)
+    note:SetText("The order follows the Mana, Health and Bar tabs (move rows with ^ and v there). Use the button above to unlock and drag it.")
+    trackOpts:Hide()
+
     local modeLabel = Text(macroOpts, 12)
     modeLabel:SetPoint("TOPLEFT", 12, -12)
     modeLabel:SetText("Each press:")
@@ -542,10 +605,6 @@ local function Build()
     skipBox:SetPoint("TOPLEFT", 12, -40)
     minimapBox = Check(win, "Minimap button", function() ns.SetMinimap(not ns.db.minimap) end)
     minimapBox:SetPoint("BOTTOMLEFT", 12, 10)
-    trackBox = Check(win, "Tracker", function() ns.db.trackShown = not ns.db.trackShown; ns.Changed() end)
-    trackBox:SetPoint("BOTTOMLEFT", 150, 10)
-    trackBarBox = Check(win, "Tracker shows bar items too", function() ns.db.trackBar = not ns.db.trackBar; ns.Changed() end)
-    trackBarBox:SetPoint("BOTTOMLEFT", 240, 10)
 
     local resetLabel = Text(macroOpts, 12)
     resetLabel:SetPoint("TOPLEFT", 12, -64)
@@ -654,6 +713,9 @@ local function Build()
     preview:SetWidth(WIDTH - 24)
     preview:SetWordWrap(true)
 
+    for _, part in ipairs({ stepsLabel, listScroll, addLabel, input, addNew, addTo, reset, pvLabel, preview }) do
+        listParts[#listParts + 1] = part
+    end
     win:SetScript("OnShow", function() ns.RefreshUI() end)
     win:Hide()
 end
