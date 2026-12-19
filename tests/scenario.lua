@@ -356,7 +356,11 @@ ns.view = "mana"; ns.RefreshUI()
 ns.db.trackShown = true
 ns.SetTrackKey(8008, "SHIFT-1"); eq(ns.db.trackKeys[8008], "SHIFT-1"); ns.SetTrackKey(8007, "SHIFT-1"); eq(ns.db.trackKeys[8008], nil, "one item per key")
 eq(ns.ShortKey("CTRL-SHIFT-F1"), "csF1"); ns.db.trackClick = true; ns.TrackerUpdate()
-local shownId = ns.TrackerItems()[1]; ns.SetTrackKey(shownId, "F5"); ns.TrackerUpdate(); starts(BINDS["F5"], "OKSManaTrackerButton", "hotkey bound"); ns.db.trackClick = false; ns.db.trackKeys = nil; ns.TrackerUpdate(); ns.db.trackShown = false
+local shownId = ns.TrackerItems()[1]; ns.SetTrackKey(shownId, "F5"); ns.TrackerUpdate(); starts(BINDS["F5"], "OKSManaTrackerButton", "hotkey bound")
+ns.db.trackShown = false; ns.TrackerUpdate(); eq(BINDS["F5"], nil, "hidden tracker: keys off"); ns.db.trackShown = true
+local cleared = false; local realClear = ClearOverrideBindings; ClearOverrideBindings = function() cleared = true end
+ns.db.trackClick = false; ns.TrackerUpdate(); COMBAT = true; cleared = false; ns.TrackerUpdate(); COMBAT = false
+eq(cleared, false, "no binding calls in combat"); ClearOverrideBindings = realClear; ns.db.trackClick = false; ns.db.trackKeys = nil; ns.TrackerUpdate(); ns.db.trackShown = false
 print("tracker done")
 -- bar buttons: in combat only / out of combat only, swapped as the fight starts
 Fire("PLAYER_REGEN_ENABLED"); ns.view = "bar"; ns.ResetSteps("bar"); RunTimers()
