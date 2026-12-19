@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.10 (2026-12-19)
+
+- Tracker Look page: on/off settings (Tooltips, Count, Cooldown numbers, Background) showed ticked when the bar had them off. Fixed.
+
 ## 0.5.9 (2026-12-19)
 
 - Tracker Look page shows the values the tracker really uses: the bar's while "Same look as the consumable bar" is ticked. Typing the same value again no longer gets lost.
