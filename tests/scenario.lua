@@ -250,6 +250,11 @@ HANDS[0][2].timeLeft = 200000; TICKER(); RunTimers(); assert(oilBtn(), "oil runn
 ns.BuffCountdown(); assert(oilBtn().left:GetText():find("^3:"), "countdown " .. tostring(oilBtn().left:GetText()))
 ns.db.barBuffWarn = 0; TICKER(); RunTimers(); assert(not oilBtn(), "warning off: hidden"); ns.db.barBuffWarn = 5
 HANDS[0][2].timeLeft = 3600000
+-- a 4 minute buff still hides (warning = a quarter of its length)
+AURAS = { { name = "Short Buff", spellId = 4242, expirationTime = NOW + 200, duration = 240 } }
+assert(ns.Buffed({ items = {}, buff = "Short Buff", buffHide = true }), "short buff hides")
+AURAS[1].expirationTime = NOW + 30; assert(not ns.Buffed({ items = {}, buff = "Short Buff", buffHide = true }), "last quarter shows")
+AURAS = {}
 -- wrongly learned (oil = the imbue's id): the game's kinds still decide
 ns.db.enchantOf = { [20750] = 8716 }
 HANDS[0] = { { hasEnchant = true, enchantType = 2, enchantID = 2627, timeLeft = 3600000 }, { hasEnchant = true, enchantType = 1, enchantID = 8716, timeLeft = 3600000 } }

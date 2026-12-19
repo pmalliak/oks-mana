@@ -635,6 +635,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         end
     elseif event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" then
         -- only matters for bar buttons that hide while buffed; out of combat only
+        if arg1 == "player" and InCombatLockdown() and ns.BuffRefresh then pcall(ns.BuffRefresh) end
         if arg1 ~= "player" or InCombatLockdown() or auraQueued then return end
         local any = false
         for _, e in ipairs(ns.Steps("bar")) do if e.buffHide then any = true; break end end
