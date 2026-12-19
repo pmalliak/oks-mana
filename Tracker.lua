@@ -64,8 +64,10 @@ local function MakeIcon(i)
     b.cd:SetAllPoints(b.icon)
     if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(true) end
     b.count = b:CreateFontString(nil, "OVERLAY")
+    b.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE") -- a font string needs a font before SetText
     b.count:SetPoint("BOTTOMRIGHT", -1, 2)
     b.arrow = b:CreateFontString(nil, "OVERLAY")
+    b.arrow:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     b.arrow:SetPoint("BOTTOM", b, "TOP", 0, 0)
     b.arrow:SetText("v")
     b.arrow:SetTextColor(1, 0.82, 0)
