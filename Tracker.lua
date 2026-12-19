@@ -390,7 +390,7 @@ function ns.TrackerUpdate()
         end
         return
     end
-    local useDriver = secure and db.trackShown and db.trackLocked
+    local useDriver = (secure or db.trackClick) and db.trackShown and db.trackLocked
         and ((db.trackHideCombat and "[combat] hide; show") or (db.trackCombatOnly and "[combat] show; hide")) or nil
     local show = db.trackShown and (useDriver and true or (not (db.trackHideCombat and fight) and not (db.trackCombatOnly and not fight)))
     if not show and db.trackLocked then

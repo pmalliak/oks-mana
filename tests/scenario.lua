@@ -344,6 +344,8 @@ local shownBefore = #ns.TrackerItems()
 COMBAT = true; BAGS[13512] = 0; ns.TrackerUpdate(); eq(#ns.TrackerItems(), shownBefore, "no layout change in combat")
 COMBAT = false; ns.db.trackHideCombat = true; ns.TrackerUpdate(); eq(DRIVERS[OKSManaTracker], "[combat] hide; show")
 ns.db.trackHideCombat = false; ns.TrackerUpdate(); eq(DRIVERS[OKSManaTracker], nil)
+ns.db.trackCombatOnly = true; ns.TrackerUpdate(); eq(DRIVERS[OKSManaTracker], "[combat] show; hide"); assert(#ns.TrackerItems() > 0, "icons made for combat")
+ns.db.trackCombatOnly = false; ns.TrackerUpdate()
 eq(OKSManaTrackerButton1:GetAttribute("useOnKeyDown"), false)
 ns.db.trackClick = false; T(); BAGS[13512] = 2
 COMBAT = true; ns.TrackerUpdate(); COMBAT = false -- plain icons painted too after click mode was on
