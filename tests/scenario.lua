@@ -363,4 +363,12 @@ ns.CycleCombat(1); eq(e1.combat, "out"); assert(not ns.ShowsHere(e1, place, grou
 Fire("PLAYER_REGEN_ENABLED"); assert(ns.ShowsHere(e1, place, group))
 ns.CycleCombat(1); eq(e1.combat, nil); ns.RefreshUI(); ns.view = "mana"
 print("combat buttons done")
+-- corner pinning: grow left keeps the right edge
+local pinned = {}
+local fake = { GetLeft = function() return 100 end, GetRight = function() return 300 end,
+    GetTop = function() return 500 end, GetBottom = function() return 460 end,
+    ClearAllPoints = function() end, SetPoint = function(_, ...) pinned = { ... } end }
+ns.PinCorner(fake, "TOPRIGHT", "testPoint")
+eq(pinned[1], "TOPRIGHT"); eq(pinned[4], 300); eq(pinned[5], 500); eq(ns.db.testPoint[3], 300)
+ns.PinCorner(fake, "BOTTOMLEFT", "testPoint"); eq(pinned[4], 100); eq(pinned[5], 460); ns.db.testPoint = nil
 

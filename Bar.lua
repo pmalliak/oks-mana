@@ -400,9 +400,12 @@ local function SetAction(b, id, offHand)
     end
 end
 
+local function Corner()
+    local db = ns.db
+    return (db.barGrowY == "UP" and "BOTTOM" or "TOP") .. (db.barGrowX == "LEFT" and "RIGHT" or "LEFT")
+end
 local function SavePosition()
-    local point, _, rel, x, y = bar:GetPoint()
-    ns.db.barPoint = { point or "CENTER", rel or "CENTER", x or 0, y or 0 }
+    ns.PinCorner(bar, Corner(), "barPoint")
 end
 
 local function MakeBar()
@@ -780,6 +783,7 @@ function ns.BarUpdate()
     local n = math.max(1, #list)
     local cols = math.min(n, perRow)
     local rowsN = math.ceil(n / perRow)
+    ns.PinCorner(bar, anchor, "barPoint") -- grow away from the corner you placed
     bar:SetSize(cols * (size + gap) - gap, rowsN * (size + gap) - gap)
     bar:SetAlpha(math.max(10, math.min(100, tonumber(db.barAlpha) or 100)) / 100)
     if not bar.bg then

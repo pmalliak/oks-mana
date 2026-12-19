@@ -110,6 +110,19 @@ function ns.ResetSteps(key)
     ns.Changed()
 end
 
+-- Keep a bar's corner where you put it: the corner it grows away from (TOPLEFT for
+-- grow right + rows down, TOPRIGHT for grow left, ...) is anchored to the screen, so a
+-- size change moves the other edges only. Saves { corner, "BOTTOMLEFT", x, y } in db[key].
+function ns.PinCorner(f, corner, key)
+    local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+    if not (l and r and t and b) then return end
+    local x = corner:find("RIGHT") and r or l
+    local y = corner:find("TOP") and t or b
+    f:ClearAllPoints()
+    f:SetPoint(corner, UIParent, "BOTTOMLEFT", x, y)
+    ns.db[key] = { corner, "BOTTOMLEFT", x, y }
+end
+
 -- Tracker rows (db.trackItems): your own rows { key, name, on, hide, items, smallFirst,
 -- sumCount } and one row per Mana and Health step { ref = "mana", key = stepKey, on, hide }.
 -- A ref row takes its items from that step; only its place and visibility are the tracker's.
