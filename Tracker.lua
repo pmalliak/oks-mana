@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
--- Tracker: a display-only bar with every item of your mana and health steps (and,
--- if you want, your bar rows): how many you have, the one each step uses next (gold
+-- Tracker: a display-only bar with its own rows (Tracker tab): your mana and health
+-- steps and any items you add, in its own order: how many you have, the one each step uses next (gold
 -- edge, Big first / Small first decides), and the one the macro fires on your next
 -- press (bright frame and arrow). It never uses anything, so it also updates in combat.
 
@@ -68,12 +68,16 @@ local function MakeIcon(i)
     b.count:SetPoint("BOTTOMRIGHT", -1, 2)
     b.arrow = b:CreateFontString(nil, "OVERLAY")
     b.arrow:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
-    b.arrow:SetPoint("BOTTOM", b, "TOP", 0, 0)
+    b.top = CreateFrame("Frame", nil, b)
+    b.top:SetAllPoints()
+    b.top:SetFrameLevel(b.cd:GetFrameLevel() + 2)
+    b.arrow:SetParent(b.top)
+    b.arrow:SetPoint("TOP", b, "TOP", 0, 2)
     b.arrow:SetText("v")
     b.arrow:SetTextColor(1, 0.82, 0)
     b:EnableMouse(true)
     b:SetScript("OnEnter", function(self)
-        if not self.itemId or not ns.db.trackTooltips then return end
+        if not self.itemId or not ns.TrackLook("Tooltips") then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         ns.TipFor(self.itemId)
         if self.isNext then GameTooltip:AddLine("Your next press of the macro uses this one", 1, 0.82, 0) end
@@ -167,29 +171,49 @@ function ItemMenu(owner)
     end)
 end
 
--- Rows: { { items = {...}, best = id, nextIds = { [id] = true } }, ... }
+-- Groups: one per shown tracker row, in the tracker's own order:
+-- { items = {...}, best = id, sum = n or nil, dim = true when hidden here (unlocked only) }.
+-- next[id] = colour of the macro whose next press uses it, on whichever row it sits.
 local function Groups()
     local db, out = ns.db, {}
-    local lists = {}
-    if db.trackMana then lists[#lists + 1] = "mana" end
-    if db.trackHealth then lists[#lists + 1] = "health" end
-    if db.trackBar then lists[#lists + 1] = "bar" end
-    for _, key in ipairs(lists) do
+    local nextBy = {}
+    for _, key in ipairs(ns.ORDER) do
         local color = NextColor(key)
-        local nextIds = (color and ns.LISTS[key].macro) and MacroNext(key) or {}
-        for _, step in ipairs(ns.Steps(key)) do
-            if step.on then
-                local items = {}
-                for _, id in ipairs(step.items) do
-                    if not ns.IsSpell(id) and (ns.Count(id) > 0 or db.trackEmpty)
-                        and (not HiddenHere(id) or not db.trackLocked) then
+        if color then
+            for id in pairs(MacroNext(key) or {}) do nextBy[id] = nextBy[id] or color end
+        end
+    end
+    ns.TrackSync()
+    local place, group = ns.Context()
+    local seen = {}
+    for _, row in ipairs(db.trackItems or {}) do
+        local src = ns.TrackSource(row)
+        local use = row.on and src and true or false
+        if use and row.ref then
+            use = src.on and ((row.ref == "mana" and db.trackMana) or (row.ref == "health" and db.trackHealth)) and true or false
+        end
+        local hide = row.hide or {}
+        local here = not (hide[place] or hide[group])
+        if use and (here or not db.trackLocked) then
+            local items, total = {}, 0
+            for _, id in ipairs(src.items or {}) do
+                if not ns.IsSpell(id) and not seen[id] then
+                    seen[id] = true
+                    local n = ns.Count(id)
+                    total = total + n
+                    if (n > 0 or db.trackEmpty) and (not HiddenHere(id) or not db.trackLocked) then
                         items[#items + 1] = id
                     end
                 end
-                if #items > 0 then
-                    local best = key == "bar" and ns.ItemFor(step) or ns.BestOf(step)
-                    out[#out + 1] = { items = items, best = best, nextIds = nextIds, nextColor = color or GOLD }
-                end
+            end
+            local best = ns.BestOf(src)
+            local sum
+            if row.sumCount and #items > 1 then
+                local one = best or items[1]
+                items, sum = { one }, total
+            end
+            if #items > 0 then
+                out[#out + 1] = { items = items, best = best, sum = sum, dim = not here, next = nextBy }
             end
         end
     end
@@ -204,6 +228,20 @@ local function Cooldown(b, id)
     if start > 0 and duration > 1.5 then b.cd:SetCooldown(start, duration) else b.cd:Clear() end
 end
 
+-- Look: the consumable bar's own settings while "Same look as the consumable bar" is on,
+-- else the tracker's.
+local LOOK = { Size = 32, PerRow = 12, Spacing = 3, GrowX = "RIGHT", GrowY = "DOWN", Border = 1, BorderColor = "black",
+    Alpha = 100, Backdrop = false, ShowCount = true, CountSize = 11, Font = "Default", CdNumbers = true, CdSize = 0,
+    Tooltips = true }
+function ns.TrackLook(name)
+    local db = ns.db
+    local v
+    if db.trackUseBar then v = db["bar" .. name] else v = db["track" .. name] end
+    if v == nil then v = LOOK[name] end
+    return v
+end
+local L = ns.TrackLook
+
 function ns.TrackerUpdate()
     local db = ns.db
     if not db then return end
@@ -216,31 +254,34 @@ function ns.TrackerUpdate()
     if not frame then Make() end
     frame:Show()
     mover:SetShown(not db.trackLocked)
-    frame:SetAlpha(math.max(10, math.min(100, tonumber(db.trackAlpha) or 100)) / 100)
-    local size = math.max(16, tonumber(db.trackSize) or 28)
-    local gap = math.max(0, tonumber(db.trackSpacing) or 3)
-    local edge = math.max(0, math.min(4, tonumber(db.trackBorder) or 1))
-    local font = (ns.FontPath and ns.FontPath(db.trackFont)) or STANDARD_TEXT_FONT
-    local countSize = tonumber(db.trackCountSize) or 0
+    frame:SetAlpha(math.max(10, math.min(100, tonumber(L("Alpha")) or 100)) / 100)
+    local size = math.max(16, tonumber(L("Size")) or 32)
+    local gap = math.max(0, tonumber(L("Spacing")) or 3)
+    local perRow = math.max(1, tonumber(L("PerRow")) or 12)
+    local edge = math.max(0, math.min(4, tonumber(L("Border")) or 1))
+    local border = (ns.BorderColorOf and ns.BorderColorOf(L("BorderColor"))) or DIM
+    local font = (ns.FontPath and ns.FontPath(L("Font"))) or STANDARD_TEXT_FONT
+    local countSize = tonumber(L("CountSize")) or 0
     if countSize <= 0 then countSize = math.max(9, math.floor(size * 0.38)) end
-    local rowH = size + gap + (db.trackArrow and 8 or 0)
-    local up = db.trackGrowY == "UP"
-    local n, maxW, rowsUsed = 0, 0, 0
+    local cdSize = tonumber(L("CdSize")) or 0
+    if cdSize <= 0 then cdSize = math.floor(size * 0.45 + 0.5) end
+    local dx = L("GrowX") == "LEFT" and -1 or 1
+    local dy = L("GrowY") == "UP" and 1 or -1
+    local anchor = (dy < 0 and "TOP" or "BOTTOM") .. (dx > 0 and "LEFT" or "RIGHT")
+    local n, col, row, cols, rows = 0, 0, 0, 0, 0
     local groups = show and Groups() or {}
-    local x, row = 0, 0
     for gi, g in ipairs(groups) do
-        if not db.trackOneLine and gi > 1 then row = row + 1; x = 0 end
-        if db.trackOneLine and gi > 1 then x = x + gap * 2 end
+        if db.trackGroupRows and gi > 1 and col > 0 then col = 0; row = row + 1 end
         for _, id in ipairs(g.items) do
+            if col >= perRow then col = 0; row = row + 1 end
             n = n + 1
             local b = icons[n] or MakeIcon(n)
             b.itemId = id
-            b.isNext = g.nextIds[id] and true or false
+            local nextColor = g.next[id]
+            b.isNext = nextColor and true or false
             b:SetSize(size, size)
             b:ClearAllPoints()
-            local y = row * rowH + (db.trackArrow and 8 or 0)
-            if up then b:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, row * rowH)
-            else b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y) end
+            b:SetPoint(anchor, frame, anchor, dx * col * (size + gap), dy * row * (size + gap))
             local e = b.isNext and math.max(2, edge) or edge
             b.icon:ClearAllPoints()
             b.icon:SetPoint("TOPLEFT", e, -e)
@@ -248,28 +289,38 @@ function ns.TrackerUpdate()
             b.icon:SetTexture(ns.IconOf(id))
             local count = ns.Count(id)
             b.count:SetFont(font, countSize, "OUTLINE")
-            b.count:SetText(count)
-            b.count:SetShown(db.trackShowCount)
-            local hiddenHere = HiddenHere(id)
+            b.count:SetText(g.sum or count)
+            b.count:SetShown(L("ShowCount"))
+            local hiddenHere = HiddenHere(id) or g.dim
             b.icon:SetDesaturated(count == 0 or hiddenHere)
             b.icon:SetAlpha((count == 0 or hiddenHere) and 0.4 or 1)
             local isBest = db.trackGold and id == g.best
-            local c = (b.isNext and g.nextColor) or (isBest and GOLD) or DIM
-            b.edge:SetColorTexture(c[1], c[2], c[3], (isBest and not b.isNext) and 0.6 or 1)
+            local c = (b.isNext and nextColor) or (isBest and GOLD) or border
+            b.edge:SetColorTexture(c[1], c[2], c[3], (isBest and not b.isNext) and 0.8 or (c[4] or 1))
             b.edge:SetShown(e > 0)
-            b.arrow:SetTextColor(g.nextColor[1], g.nextColor[2], g.nextColor[3])
+            local ac = nextColor or GOLD
+            b.arrow:SetTextColor(ac[1], ac[2], ac[3])
             b.arrow:SetFont(font, math.max(10, math.floor(size * 0.4)), "OUTLINE")
             b.arrow:SetShown(b.isNext and db.trackArrow)
-            if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not db.trackCdNumbers) end
+            if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not L("CdNumbers")) end
+            local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
+            if fs and fs.SetFont then fs:SetFont(font, cdSize, "OUTLINE") end
             if db.trackCdShown then Cooldown(b, id) else b.cd:Clear() end
             b:Show()
-            x = x + size + gap
-            maxW = math.max(maxW, x - gap)
+            col = col + 1
+            cols = math.max(cols, col)
+            rows = row + 1
         end
-        rowsUsed = row + 1
     end
     for i = n + 1, #icons do icons[i]:Hide() end
-    frame:SetSize(math.max(40, maxW), math.max(24, rowsUsed * rowH))
+    frame:SetSize(math.max(40, cols * (size + gap) - gap), math.max(24, rows * (size + gap) - gap))
+    if not frame.bg then
+        frame.bg = frame:CreateTexture(nil, "BACKGROUND")
+        frame.bg:SetPoint("TOPLEFT", -3, 3)
+        frame.bg:SetPoint("BOTTOMRIGHT", 3, -3)
+        frame.bg:SetColorTexture(0.055, 0.06, 0.065, 0.8)
+    end
+    frame.bg:SetShown(L("Backdrop") and n > 0)
     frame:SetShown(n > 0 or not db.trackLocked)
 end
 
@@ -294,3 +345,10 @@ ev:SetScript("OnEvent", function()
         end
     end)
 end)
+
+-- The item ids the tracker shows right now, in order (for /okm why and tests).
+function ns.TrackerItems()
+    local out = {}
+    for _, b in ipairs(icons) do if b:IsShown() then out[#out + 1] = b.itemId end end
+    return out
+end

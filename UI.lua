@@ -17,9 +17,11 @@ local WIDTH, ROW_H, ICON = 506, 50, 20
 local win, selected, input = nil, nil, nil
 local rowsBy = {} -- [view] = rows
 local BAR_ROW_H = 72
-local function RowH() return ns.LISTS[ns.view].isBar and BAR_ROW_H or ROW_H end
+local function BarLike() return ns.LISTS[ns.view].isBar or ns.LISTS[ns.view].isTracker end
+local function RowH() return BarLike() and BAR_ROW_H or ROW_H end
 local tabs, drag = {}, nil
-local trackOpts, listParts = nil, {}
+local trackOpts, trackLook, trackPages, listParts = nil, nil, {}, {}
+ns.trackPage = "items" -- Tracker tab: "items" or "look"
 local modeSeq, modeAll, skipBox, minimapBox, resetBox, preview, listHolder, listScroll, listThumb
 local macroOpts, barOpts, pvLabel, stepsLabel
 local barChecks, barNums, barCycles, growBtns = {}, {}, {}, {}
@@ -239,14 +241,22 @@ local function MakeRow(i, isBar)
 end
 
 local function RefreshRows()
-    if ns.LISTS[ns.view].isTracker then
+    local isTracker = ns.LISTS[ns.view].isTracker
+    if isTracker and ns.trackPage ~= "items" then
         for _, list in pairs(rowsBy) do for _, r in ipairs(list) do r:Hide() end end
         return
     end
+    if isTracker then ns.TrackSync() end
     local steps = ns.Steps()
-    local isBar = ns.LISTS[ns.view].isBar
+    local isBar = BarLike()
     local planned = {}
-    if isBar then
+    if isTracker then
+        local place, group = ns.Context()
+        for _, entry in ipairs(steps) do
+            local hide = entry.hide or {}
+            if not (hide[place] or hide[group]) then planned[entry] = true end
+        end
+    elseif isBar then
         local place, group = ns.Context()
         for _, entry in ipairs(steps) do
             if ns.ShowsHere(entry, place, group) then planned[entry] = true end
@@ -259,31 +269,45 @@ local function RefreshRows()
     end
     rowsBy[ns.view] = rowsBy[ns.view] or {}
     local rows = rowsBy[ns.view]
-    for i, step in ipairs(steps) do
+    for i, row in ipairs(steps) do
+        local step = row
         local r = rows[i] or MakeRow(i, isBar)
         rows[i] = r
         r.index = i
         r:Show()
-        r.check:SetChecked(step.on)
+        r.check:SetChecked(row.on)
         r.num:SetText(i .. ".")
-        r.name:SetText(step.name or "?")
+        if row.ref then
+            -- a Mana or Health step: items, order and name come from that tab
+            step = ns.TrackSource(row) or { items = {} }
+            r.name:SetText(ns.LISTS[row.ref].label .. ": " .. (step.name or "?"))
+        else
+            r.name:SetText(step.name or "?")
+        end
+        r.del:SetShown(not row.ref)
         r.order.label:SetText(step.smallFirst and "Small first" or "Big first")
-        r.order:SetShown(#step.items > 1)
-        if r.hand then
+        r.order:SetShown(#step.items > 1 and not row.ref)
+        if r.hand and isTracker then
+            r.hand:Hide()
+            r.buff:Hide()
+        elseif r.hand then
             r.hand.label:SetText(step.offHand and "Off" or "Main")
             local items = false
             for _, id in ipairs(step.items) do if not ns.IsSpell(id) then items = true end end
             r.hand:SetShown(items)
         end
-        if r.buff then r.buff:SetOn(step.buffHide) end
+        if r.buff and not isTracker then r.buff:Show(); r.buff:SetOn(step.buffHide) end
         if r.sum then
-            r.sum.label:SetText(step.sumCount and "Sum: on" or "Sum: off")
-            r.sum:SetOn(step.sumCount)
+            r.sum.label:SetText(row.sumCount and "Sum: on" or "Sum: off")
+            r.sum:SetOn(row.sumCount)
             r.sum:SetShown(#step.items > 1)
         end
         local best = ns.BestOf(step)
-        if not step.on then r.state:SetText("off")
+        if not row.on then r.state:SetText("off")
+        elseif row.ref and not step.on then r.state:SetText("off in " .. ns.LISTS[row.ref].label)
+        elseif isTracker and not planned[row] then r.state:SetText("hidden here")
         elseif not best then r.state:SetText("none")
+        elseif isTracker then r.state:SetText("")
         elseif isBar and ns.Buffed(step) then r.state:SetText("buff up")
         elseif not planned[step] then r.state:SetText(isBar and "hidden" or "cooldown")
         else r.state:SetText("") end
@@ -306,7 +330,7 @@ local function RefreshRows()
         end
         for j = #step.items + 1, #r.icons do r.icons[j]:Hide() end
         if r.chips then
-            local hide = step.hide or {}
+            local hide = row.hide or {}
             for _, c in ipairs(r.chips) do c:SetOn(not hide[c.key]) end
         end
     end
@@ -323,8 +347,11 @@ function ns.RefreshUI()
     local isTracker = ns.LISTS[ns.view].isTracker
     macroOpts:SetShown(not isBar and not isTracker)
     barOpts:SetShown(isBar)
+    local trackItemsPage = isTracker and ns.trackPage == "items"
     trackOpts:SetShown(isTracker)
-    for _, part in ipairs(listParts) do part:SetShown(not isTracker) end
+    trackLook:SetShown(isTracker and not trackItemsPage)
+    for page, b in pairs(trackPages) do b:SetOn(page == ns.trackPage) end
+    for _, part in ipairs(listParts) do part:SetShown(not isTracker or trackItemsPage) end
     if isBar or isTracker then
         if isTracker then
             drag.label:SetText(ns.db.trackLocked and "Unlock the tracker to move it" or "Lock the tracker")
@@ -348,12 +375,16 @@ function ns.RefreshUI()
     skipBox:SetChecked(ns.db.skipCooldown)
     minimapBox:SetChecked(ns.db.minimap)
     if not resetBox:HasFocus() then resetBox:SetText(tostring(ns.db.resetSeconds or 0)) end
-    if isTracker then
-        win:SetHeight(60 + 380 + 40)
+    if isTracker and not trackItemsPage then
+        win:SetHeight(60 + 100 + 390 + 40)
         win:SetScale(1)
         return
     end
-    if isBar then
+    if isTracker then
+        pvLabel:SetText("Mana and Health rows:")
+        preview:SetText("They follow those tabs (items, Big first, on/off there). Here you only move them, "
+            .. "switch them off or choose where they show. Your own rows work like the Bar tab.")
+    elseif isBar then
         local place, group = ns.Context()
         local names = {}
         for _, set in ipairs({ ns.WHERE, ns.GROUPS }) do
@@ -366,10 +397,12 @@ function ns.RefreshUI()
         preview:SetText(ns.BuildMacro(ns.view) or "")
     end
     if ns.addLabel then ns.addLabel:SetText(isBar and ns.addLabel.bar or ns.addLabel.macro) end
-    local top = isBar and 304 or 170
+    if isTracker then ns.addLabel:SetText(ns.addLabel.macro) end
+    local top = isTracker and 178 or (isBar and 304 or 170)
     stepsLabel:ClearAllPoints()
     stepsLabel:SetPoint("TOPLEFT", 12, -(top - 18))
-    stepsLabel:SetText(isBar and "Bar buttons. Chips: where each one shows (bright = shown)."
+    stepsLabel:SetText(isTracker and "Tracker rows, in tracker order (^ v). Chips: where each one shows."
+        or isBar and "Bar buttons. Chips: where each one shows (bright = shown)."
         or "Steps, in macro order. Each step uses the first item you have (gold edge).")
     listScroll:ClearAllPoints()
     listScroll:SetPoint("TOPLEFT", 12, -top)
@@ -545,55 +578,77 @@ local function Build()
     NumBox("Cooldown size (0 = auto)", 180, -162, "barCdSize", 0, 40)
     BarCheck("Hide in combat", 12, -186, "barHideCombat")
 
-    -- Tracker tab: settings only
+    -- Tracker tab: Show switches on top, then the Items page (its own rows) or the Look page
     trackOpts = CreateFrame("Frame", nil, win)
     trackOpts:SetPoint("TOPLEFT", 0, -60)
-    trackOpts:SetSize(WIDTH, 380)
+    trackOpts:SetSize(WIDTH, 100)
     optParent = trackOpts
     local marks = { { "blue", "Blue" }, { "red", "Red" }, { "green", "Green" }, { "purple", "Purple" }, { "gold", "Gold" }, { "white", "White" } }
-    local function Head(text, y)
-        local h = Text(trackOpts, 12, ACCENT[1], ACCENT[2], ACCENT[3])
+    local function Head(parent, text, y)
+        local h = Text(parent, 12, ACCENT[1], ACCENT[2], ACCENT[3])
         h:SetPoint("TOPLEFT", 12, y)
         h:SetText(text)
     end
-    Head("Show", -6)
+    Head(trackOpts, "Show", -6)
     BarCheck("Show the tracker", 12, -26, "trackShown")
-    BarCheck("Mana steps", 150, -26, "trackMana")
-    BarCheck("Health steps", 260, -26, "trackHealth")
-    BarCheck("Bar buttons", 380, -26, "trackBar")
+    BarCheck("Mana rows", 150, -26, "trackMana")
+    BarCheck("Health rows", 260, -26, "trackHealth")
     BarCheck("Items you have none of", 12, -48, "trackEmpty")
     BarCheck("Hide in combat", 200, -48, "trackHideCombat")
     BarCheck("Only in combat", 330, -48, "trackCombatOnly")
-    Head("Look", -76)
-    NumBox("Size", 12, -96, "trackSize", 16, 80)
-    NumBox("Spacing", 110, -96, "trackSpacing", 0, 20)
-    NumBox("Border", 226, -96, "trackBorder", 0, 4)
-    NumBox("Opacity %", 330, -96, "trackAlpha", 10, 100)
+    local prevPage
+    for _, kv in ipairs({ { "items", "Items" }, { "look", "Look" } }) do
+        local page = kv[1]
+        local b = Button(trackOpts, kv[2], 80, 20, function() ns.trackPage = page; selected = nil; ns.RefreshUI() end,
+            page == "items" and "What the tracker shows and in which order" or "Size, spacing, font and marks")
+        if prevPage then b:SetPoint("LEFT", prevPage, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 12, -74) end
+        trackPages[page] = b
+        prevPage = b
+    end
+    trackOpts:Hide()
+
+    trackLook = CreateFrame("Frame", nil, win)
+    trackLook:SetPoint("TOPLEFT", 0, -160)
+    trackLook:SetSize(WIDTH, 390)
+    optParent = trackLook
+    Head(trackLook, "Look", 0)
+    BarCheck("Same look as the consumable bar (untick to set the tracker's own)", 12, -20, "trackUseBar")
+    NumBox("Size", 12, -44, "trackSize", 16, 80)
+    NumBox("Per row", 110, -44, "trackPerRow", 1, 40)
+    NumBox("Spacing", 226, -44, "trackSpacing", 0, 20)
+    Pair("Grow", 12, -70, "trackGrowX", { "RIGHT", "Right" }, { "LEFT", "Left" })
+    Pair("Rows", 196, -70, "trackGrowY", { "DOWN", "Down" }, { "UP", "Up" })
+    NumBox("Border", 12, -96, "trackBorder", 0, 4)
+    Cycle("Color", 110, -96, 60, "trackBorderColor", colors)
+    NumBox("Opacity %", 260, -96, "trackAlpha", 10, 100)
     BarCheck("Count", 12, -122, "trackShowCount")
-    NumBox("Size (0 = auto)", 90, -122, "trackCountSize", 0, 30)
-    Cycle("Font", 250, -122, 180, "trackFont", FontChoices)
-    BarCheck("Cooldown swipe", 12, -148, "trackCdShown")
-    BarCheck("Cooldown numbers", 150, -148, "trackCdNumbers")
-    BarCheck("Tooltips", 300, -148, "trackTooltips")
-    Pair("Layout", 12, -174, "trackOneLine", { false, "Rows" }, { true, "One line" })
-    Pair("Rows grow", 220, -174, "trackGrowY", { "DOWN", "Down" }, { "UP", "Up" })
-    Head("Marks", -204)
+    NumBox("Size", 90, -122, "trackCountSize", 0, 30)
+    Cycle("Font", 190, -122, 180, "trackFont", FontChoices)
+    BarCheck("Cooldown numbers", 12, -148, "trackCdNumbers")
+    NumBox("Cooldown size (0 = auto)", 180, -148, "trackCdSize", 0, 40)
+    BarCheck("Tooltips", 12, -174, "trackTooltips")
+    BarCheck("Background", 110, -174, "trackBackdrop")
+    BarCheck("Cooldown swipe", 226, -174, "trackCdShown")
+    BarCheck("New row for each group", 350, -174, "trackGroupRows")
+    Head(trackLook, "Marks", -204)
     BarCheck("Mana macro's next press", 12, -224, "trackMarkMana")
     Cycle("Color", 210, -224, 60, "trackManaColor", marks)
     BarCheck("Health macro's next press", 12, -248, "trackMarkHealth")
     Cycle("Color", 210, -248, 60, "trackHealthColor", marks)
     BarCheck("Arrow on the next press", 12, -272, "trackArrow")
-    BarCheck("Gold edge: each step's pick", 210, -272, "trackGold")
-    local note = Text(trackOpts, 11, 0.6, 0.6, 0.6)
+    BarCheck("Gold edge: each row's pick", 210, -272, "trackGold")
+    local note = Text(trackLook, 11, 0.6, 0.6, 0.6)
     note:SetPoint("TOPLEFT", 12, -300)
     note:SetWidth(WIDTH - 24)
     note:SetWordWrap(true)
-    note:SetText("The order follows the Mana, Health and Bar tabs (move rows with ^ and v there). Use the button above to unlock and drag it. Right click an item on the tracker to choose where it shows (Rest, World, Dungeon, Raid, BG, Solo, Party, Raid grp); while unlocked, hidden items show greyed so you can still click them.")
-    local unhide = Button(trackOpts, "Show every item everywhere again", 230, 20, function()
-        ns.db.trackHide = nil; ns.Changed()
-    end, "Clears the per item choices made with right click.")
-    unhide:SetPoint("TOPLEFT", 12, -352)
-    trackOpts:Hide()
+    note:SetText("Marks show on an item wherever it sits in the tracker. Use the button above to unlock and drag the tracker. Right click an item on the tracker to choose where it shows; while unlocked, hidden items show greyed so you can still click them.")
+    local unhide = Button(trackLook, "Show every item everywhere again", 230, 20, function()
+        ns.db.trackHide = nil
+        for _, row in ipairs(ns.db.trackItems or {}) do row.hide = {} end
+        ns.Changed()
+    end, "Clears the right click choices and the chips of every tracker row.")
+    unhide:SetPoint("TOPLEFT", 12, -356)
+    trackLook:Hide()
 
     local modeLabel = Text(macroOpts, 12)
     modeLabel:SetPoint("TOPLEFT", 12, -12)
@@ -706,7 +761,7 @@ local function Build()
         "Add it to the step or button you clicked: another potion or gem, or another food or elixir with the same stat.")
     addTo:SetPoint("LEFT", addNew, "RIGHT", 4, 0)
     local reset = Button(win, "Defaults", 70, 22, function() selected = nil; ns.ResetSteps() end,
-        "Put this macro's default steps back.")
+        "Macro tabs: put the default steps back. Bar: the default buttons. Tracker: only the Mana and Health rows.")
     reset:SetPoint("LEFT", addTo, "RIGHT", 4, 0)
 
     pvLabel = Text(win, 11, 0.6, 0.6, 0.6)

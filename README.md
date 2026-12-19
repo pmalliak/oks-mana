@@ -28,9 +28,11 @@ highest rank. Right click a button to pick another item or spell of its group (a
 arrow shows when there is one), and the "Buff" button on a row hides it while you have
 its buff (the item's or spell's own effect, or a buff name you type).
 
-The **tracker** shows every item of your mana and health steps with how many you have
-(and, if you want, your bar rows). A gold edge marks the item each step uses next, and an
-arrow marks what your next macro press uses. It is display only, so it updates in combat.
+The **tracker** has its own rows and its own order (Tracker tab, Items page): one row per
+mana and health step, plus any items you add. Moving rows there never changes the macros
+or the bar. Each row has the bar's place chips and Sum. A gold edge marks the item each row
+uses next, a coloured frame and arrow mark what your next macro press uses. It is display
+only, so it updates in combat. Its look follows the consumable bar unless you untick that.
 
 Everything is yours to change: switch steps off, move them up or down, add any item
 (a trinket, another potion) as a new step or to an existing step, or remove items.

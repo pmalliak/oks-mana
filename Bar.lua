@@ -313,8 +313,8 @@ ns.BORDER_COLORS = {
     { "class", "Class", nil },
 }
 
-local function BorderColor()
-    local key = ns.db.barBorderColor
+local function BorderColor(which)
+    local key = which or ns.db.barBorderColor
     for _, c in ipairs(ns.BORDER_COLORS) do
         if c[1] == key then
             if c[3] then return c[3] end
@@ -326,6 +326,7 @@ local function BorderColor()
     end
     return { 0, 0, 0, 1 }
 end
+ns.BorderColorOf = BorderColor
 
 -- Fonts: the game's own, plus every font LibSharedMedia knows (EllesmereUI and others add theirs).
 function ns.FontNames()

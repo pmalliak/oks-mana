@@ -1,5 +1,14 @@
 # OKS Mana
 
+## 0.5.7 (2026-12-19)
+
+- Tracker has its own rows and its own order (Tracker tab, Items page). Mana and Health steps are rows there you can move, switch off or hide by place, without touching the macros. Add any other item as a new row, like on the Bar tab.
+- Consumable bar buttons are no longer in the tracker. Add an item to the tracker if you want it tracked.
+- Each tracker row has the place chips (Rest, World, Dungeon, Raid, BG, Solo, Party, Raid grp) and Sum (one icon with the total).
+- An item in two rows shows once. Next press marks show wherever the item sits.
+- Tracker look follows the consumable bar by default ("Same look as the consumable bar"), with the same options when you untick it: per row, grow, border colour, background, cooldown size.
+- Spacing 0 now really means no space: the arrow sits inside the icon. "New row for each group" is optional.
+
 ## 0.5.6 (2026-12-19)
 
 - Tracker showed no items: its icons set text before a font, which the game refuses, so none were made. Fixed.
