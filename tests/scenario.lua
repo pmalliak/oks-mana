@@ -280,6 +280,7 @@ ns.db.trackShown = true; ns.TrackerUpdate()
 assert(OKSManaTracker and OKSManaTracker:IsShown(), "tracker shown")
 GetMacroItem = function(name) if name == "OKSMana" then return "Item8008" end end
 ns.TrackerUpdate()
+QueryCastSequence = function(list) return "Item8008" end; ns.TrackerUpdate()
 SlashCmdList.OKSMANA("tracker"); RunTimers(); assert(not ns.db.trackShown)
 print("tracker done")
 

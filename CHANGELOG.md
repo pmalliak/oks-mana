@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.1 (2026-12-19)
+
+- Tracker: the next press is marked in blue for the mana macro and red for the health macro (thicker edge and an arrow). It follows the macro's sequence position (QueryCastSequence), and the robe is marked only while it is ready. Items are matched by id, so two potions with the same name are no longer both marked.
+
 ## 0.5.0 (2026-12-19)
 
 - New tracker bar: every item of your mana and health steps with how many you have (optionally your bar rows too, for flasks, elixirs, food and drink). A gold edge marks the item each step uses next (Big first / Small first decides), and a bright frame with an arrow marks what your next macro press uses. Display only, so it also updates in combat. Turn it on or off at the bottom of the /okm window or with /okm tracker. It moves with the bar when unlocked (/okm unlock).
