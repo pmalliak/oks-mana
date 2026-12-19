@@ -783,8 +783,13 @@ function ns.BarUpdate()
     local n = math.max(1, #list)
     local cols = math.min(n, perRow)
     local rowsN = math.ceil(n / perRow)
-    ns.PinCorner(bar, anchor, "barPoint") -- grow away from the corner you placed
-    bar:SetSize(cols * (size + gap) - gap, rowsN * (size + gap) - gap)
+    -- grow away from the corner you placed; an older or other corner: size first so
+    -- the full bar sits where it was, then pin the new corner
+    local w, h = cols * (size + gap) - gap, rowsN * (size + gap) - gap
+    local same = ns.db.barPoint and ns.db.barPoint[1] == anchor and ns.db.barPoint[2] == "BOTTOMLEFT"
+    if same then ns.PinCorner(bar, anchor, "barPoint") end
+    bar:SetSize(w, h)
+    if not same then ns.PinCorner(bar, anchor, "barPoint") end
     bar:SetAlpha(math.max(10, math.min(100, tonumber(db.barAlpha) or 100)) / 100)
     if not bar.bg then
         bar.bg = bar:CreateTexture(nil, "BACKGROUND")

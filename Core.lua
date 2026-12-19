@@ -114,6 +114,7 @@ end
 -- grow right + rows down, TOPRIGHT for grow left, ...) is anchored to the screen, so a
 -- size change moves the other edges only. Saves { corner, "BOTTOMLEFT", x, y } in db[key].
 function ns.PinCorner(f, corner, key)
+    if f.moving then return end -- mid drag: SavePosition pins it when the drag ends
     local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
     if not (l and r and t and b) then return end
     local x = corner:find("RIGHT") and r or l

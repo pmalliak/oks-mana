@@ -352,6 +352,11 @@ COMBAT = true; ns.TrackerUpdate(); COMBAT = false -- plain icons painted too aft
 ns.ResetSteps("tracker"); RunTimers(); for _, r in ipairs(ns.db.trackItems) do assert(r.ref) end
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()
+-- hotkeys
+ns.db.trackShown = true
+ns.SetTrackKey(8008, "SHIFT-1"); eq(ns.db.trackKeys[8008], "SHIFT-1"); ns.SetTrackKey(8007, "SHIFT-1"); eq(ns.db.trackKeys[8008], nil, "one item per key")
+eq(ns.ShortKey("CTRL-SHIFT-F1"), "csF1"); ns.db.trackClick = true; ns.TrackerUpdate()
+local shownId = ns.TrackerItems()[1]; ns.SetTrackKey(shownId, "F5"); ns.TrackerUpdate(); starts(BINDS["F5"], "OKSManaTrackerButton", "hotkey bound"); ns.db.trackClick = false; ns.db.trackKeys = nil; ns.TrackerUpdate(); ns.db.trackShown = false
 print("tracker done")
 -- bar buttons: in combat only / out of combat only, swapped as the fight starts
 Fire("PLAYER_REGEN_ENABLED"); ns.view = "bar"; ns.ResetSteps("bar"); RunTimers()

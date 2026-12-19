@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.5.17 (2026-12-19)
+
+- Tracker hotkeys: right click an item on the tracker, "Hotkey", then press a key (with Shift, Ctrl or Alt if you like; Backspace removes it). Needs "Use items on click". The key shows on the icon. Set out of combat.
+- Bar and tracker no longer jump on the first load after 0.5.15/0.5.16: the full size bar is placed first, then its corner is pinned. Dragging is not interrupted by redraws.
+
 ## 0.5.16 (2026-12-19)
 
 - 0.5.15 had a typo in UI.lua that stopped the settings window from loading. Fixed; same changes as 0.5.15.
