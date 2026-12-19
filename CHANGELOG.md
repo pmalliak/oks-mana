@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.16 (2026-12-19)
+
+- 0.5.15 had a typo in UI.lua that stopped the settings window from loading. Fixed; same changes as 0.5.15.
+
 ## 0.5.15 (2026-12-19)
 
 - Bar and tracker keep the corner you placed them by: with Grow Left the right edge stays put, with Rows Up the bottom edge. Adding or removing buttons only moves the other edges. Your saved spot converts on the first redraw.

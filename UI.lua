@@ -219,7 +219,7 @@ local function MakeRow(i, isBar)
         r.buff:SetPoint("RIGHT", r.sum, "LEFT", -4, 0)
         r.fight = Button(r, "Any time", 62, 16, function() ns.CycleCombat(r.index) end,
             "Any time, In combat only, or Out of combat only. Click for the next. The bar swaps as a fight starts and ends. "
-            .. ""Hide in combat" at the top hides the whole bar in fights, In combat buttons too.")
+            .. "Hide in combat at the top hides the whole bar in fights, In combat buttons too.")
         r.fight.label:SetFont(FONT, 10, "")
         r.fight:SetPoint("RIGHT", r.buff, "LEFT", -4, 0)
         -- bar rows: the state sits on the icon line, the name runs up to the Buff button
