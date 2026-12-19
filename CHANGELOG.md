@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.4.26 (2026-12-19)
+
+- The settings window no longer shrinks when you have many rows. It stays full size and the rows scroll with the mouse wheel (a thin bar on the right shows where you are).
+
 ## 0.4.25 (2026-12-18)
 
 - Weapon rows: when the game says what kind an effect is, only the kind decides (imbues hide imbue scrolls, temporary enchants hide oils and stones). A wrongly learned enchant (the Flame imbue saved as the Wizard Oil's) kept the scroll button on the bar. Learning also only takes an effect of the item's own kind.

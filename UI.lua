@@ -19,7 +19,7 @@ local rowsBy = {} -- [view] = rows
 local BAR_ROW_H = 72
 local function RowH() return ns.LISTS[ns.view].isBar and BAR_ROW_H or ROW_H end
 local tabs, drag = {}, nil
-local modeSeq, modeAll, skipBox, minimapBox, resetBox, preview, listHolder
+local modeSeq, modeAll, skipBox, minimapBox, resetBox, preview, listHolder, listScroll, listThumb
 local macroOpts, barOpts, pvLabel, stepsLabel
 local barChecks, barNums, barCycles, growBtns = {}, {}, {}, {}
 
@@ -354,13 +354,18 @@ function ns.RefreshUI()
     stepsLabel:SetPoint("TOPLEFT", 12, -(top - 18))
     stepsLabel:SetText(isBar and "Bar buttons. Chips: where each one shows (bright = shown)."
         or "Steps, in macro order. Each step uses the first item you have (gold edge).")
-    listHolder:ClearAllPoints()
-    listHolder:SetPoint("TOPLEFT", 12, -top)
-    local height = top + math.max(1, #ns.Steps()) * RowH() + 190
+    listScroll:ClearAllPoints()
+    listScroll:SetPoint("TOPLEFT", 12, -top)
+    -- the window stays full size; past the screen height the rows scroll instead
+    local content = math.max(1, #ns.Steps()) * RowH()
+    local screen = tonumber(UIParent:GetHeight()) or 768
+    local room = math.floor((screen * 0.92 - top - 190) / RowH()) * RowH()
+    local view = math.min(content, math.max(2 * RowH(), room))
+    listScroll:SetHeight(view)
+    local height = top + view + 190
     win:SetHeight(height)
-    -- many rows: shrink the whole window to fit the screen
-    local screen = tonumber(UIParent:GetHeight()) or height
     win:SetScale(math.min(1, screen * 0.95 / height))
+    if ns.ListThumb then ns.ListThumb() end
 end
 
 local function AddFromInput(toStep)
@@ -559,13 +564,45 @@ local function Build()
     stepsLabel:SetPoint("TOPLEFT", 12, -172)
     stepsLabel:SetText("Steps, in macro order. Each step uses the first item you have (gold edge).")
 
-    listHolder = CreateFrame("Frame", nil, win)
-    listHolder:SetPoint("TOPLEFT", 12, -190)
+    -- the rows scroll (mouse wheel) instead of the window shrinking to fit them
+    listScroll = CreateFrame("ScrollFrame", nil, win)
+    listScroll:SetPoint("TOPLEFT", 12, -190)
+    listScroll:SetSize(WIDTH - 24, ROW_H)
+    listHolder = CreateFrame("Frame", nil, listScroll)
     listHolder:SetSize(WIDTH - 24, ROW_H)
+    listScroll:SetScrollChild(listHolder)
+    listThumb = listScroll:CreateTexture(nil, "OVERLAY")
+    listThumb:SetColorTexture(0.96, 0.66, 0.46, 0.7)
+    listThumb:SetWidth(3)
+    listThumb:Hide()
+    local function Thumb()
+        local range = listScroll:GetVerticalScrollRange() or 0
+        local view = listScroll:GetHeight() or 1
+        if range <= 0 then listThumb:Hide(); return end
+        local h = math.max(20, view * view / (view + range))
+        local y = (listScroll:GetVerticalScroll() or 0) / range * (view - h)
+        listThumb:ClearAllPoints()
+        listThumb:SetPoint("TOPRIGHT", listScroll, "TOPRIGHT", 3, -y)
+        listThumb:SetHeight(h)
+        listThumb:Show()
+    end
+    ns.ListThumb = Thumb
+    listScroll:EnableMouseWheel(true)
+    listScroll:SetScript("OnMouseWheel", function(self, delta)
+        local range = self:GetVerticalScrollRange() or 0
+        local v = (self:GetVerticalScroll() or 0) - delta * RowH()
+        self:SetVerticalScroll(math.max(0, math.min(range, v)))
+        Thumb()
+    end)
+    listScroll:SetScript("OnScrollRangeChanged", function(self)
+        local range = self:GetVerticalScrollRange() or 0
+        if (self:GetVerticalScroll() or 0) > range then self:SetVerticalScroll(range) end
+        Thumb()
+    end)
 
     -- add items
     local addLabel = Text(win, 12)
-    addLabel:SetPoint("TOPLEFT", listHolder, "BOTTOMLEFT", 0, -8)
+    addLabel:SetPoint("TOPLEFT", listScroll, "BOTTOMLEFT", 0, -8)
     addLabel:SetText("Add an item (id, shift+click, or drop it here):")
     addLabel.bar = "Add an item or spell (id, s+spell id, spell name, shift+click, or drop):"
     addLabel.macro = "Add an item (id, shift+click, or drop it here):"
