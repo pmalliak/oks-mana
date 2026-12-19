@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.0 (2026-12-19)
+
+- New tracker bar: every item of your mana and health steps with how many you have (optionally your bar rows too, for flasks, elixirs, food and drink). A gold edge marks the item each step uses next (Big first / Small first decides), and a bright frame with an arrow marks what your next macro press uses. Display only, so it also updates in combat. Turn it on or off at the bottom of the /okm window or with /okm tracker. It moves with the bar when unlocked (/okm unlock).
+
 ## 0.4.26 (2026-12-19)
 
 - The settings window no longer shrinks when you have many rows. It stays full size and the rows scroll with the mouse wheel (a thin bar on the right shows where you are).

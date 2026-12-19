@@ -346,6 +346,7 @@ local function FontPath()
     end
     return STANDARD_TEXT_FONT
 end
+ns.FontPath = FontPath
 
 local cdFont
 local function StyleButton(b, size)
