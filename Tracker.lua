@@ -84,26 +84,22 @@ local function MacroNext(key)
     local out = {}
     local text = ns.macroText and ns.macroText[key]
     if type(text) ~= "string" then return out end
-    local anyReady = false
     for id in text:gmatch("/use item:(%d+)") do
         id = tonumber(id)
-        if (ns.CooldownLeft(id) or 0) <= 0 then out[id] = true; anyReady = true end
+        if (ns.CooldownLeft(id) or 0) <= 0 then out[id] = true end
     end
-    local seq = text:match("/castsequence [^\n]*")
-    if seq then
-        local list = seq:gsub("^/castsequence%s+reset=%S+%s+", ""):gsub("^/castsequence%s+", "")
+    local arg = text:match("/castsequence ([^\n]+)")
+    if arg then
         local ids = {}
-        for id in list:gmatch("item:(%d+)") do ids[#ids + 1] = tonumber(id) end
+        for id in arg:gmatch("item:(%d+)") do ids[#ids + 1] = tonumber(id) end
         local found
+        -- QueryCastSequence(the whole argument, reset= included) returns index, item, spell
         if QueryCastSequence then
-            local ok, name = pcall(QueryCastSequence, list)
-            if ok and type(name) == "string" and not Secret(name) then
-                for _, id in ipairs(ids) do
-                    if ns.NameOf(id) == name then found = id; break end
-                end
-            end
+            local ok, index = pcall(QueryCastSequence, arg)
+            if ok and type(index) == "number" and not Secret(index) then found = ids[index] end
         end
-        if not found and not anyReady and GetMacroItem then
+        -- #showtooltip shows the first /use line when there is one, so only without one
+        if not found and not text:find("/use ") and GetMacroItem then
             local ok, _, link = pcall(GetMacroItem, ns.LISTS[key].macro)
             if ok then found = IdFromLink(link) end
         end
