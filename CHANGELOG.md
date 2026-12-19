@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.5.15 (2026-12-19)
+
+- Bar and tracker keep the corner you placed them by: with Grow Left the right edge stays put, with Rows Up the bottom edge. Adding or removing buttons only moves the other edges. Your saved spot converts on the first redraw.
+- Settings rows: hover a row to read a long name in full. The combat button's tooltip says that "Hide in combat" hides the whole bar.
+
 ## 0.5.14 (2026-12-19)
 
 - Bar tab: each button has "Any time / In combat / No combat" (click to switch). The bar swaps those buttons as a fight starts and ends; "/okm why" names the reason.

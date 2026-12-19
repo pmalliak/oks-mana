@@ -218,7 +218,8 @@ local function MakeRow(i, isBar)
         r.buff.label:SetFont(FONT, 10, "")
         r.buff:SetPoint("RIGHT", r.sum, "LEFT", -4, 0)
         r.fight = Button(r, "Any time", 62, 16, function() ns.CycleCombat(r.index) end,
-            "Any time, In combat only, or Out of combat only. Click for the next. The bar swaps as a fight starts and ends.")
+            "Any time, In combat only, or Out of combat only. Click for the next. The bar swaps as a fight starts and ends. "
+            .. ""Hide in combat" at the top hides the whole bar in fights, In combat buttons too.")
         r.fight.label:SetFont(FONT, 10, "")
         r.fight:SetPoint("RIGHT", r.buff, "LEFT", -4, 0)
         -- bar rows: the state sits on the icon line, the name runs up to the Buff button
@@ -251,6 +252,13 @@ local function MakeRow(i, isBar)
         r.hand:SetPoint("BOTTOMLEFT", x, 5)
     end
     r:SetScript("OnClick", function() selected = r.index; ns.RefreshUI() end)
+    r:SetScript("OnEnter", function(self) -- full name when the row cuts it off
+        if not self.fullName then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.fullName, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", GameTooltip_Hide)
     return r
 end
 
@@ -298,6 +306,7 @@ local function RefreshRows()
         else
             r.name:SetText(step.name or "?")
         end
+        r.fullName = r.name:GetText()
         r.del:SetShown(not row.ref)
         r.order.label:SetText(step.smallFirst and "Small first" or "Big first")
         r.order:SetShown(#step.items > 1 and not row.ref)

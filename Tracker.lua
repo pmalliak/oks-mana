@@ -25,8 +25,8 @@ end
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 
 local function SavePosition()
-    local point, _, rel, x, y = frame:GetPoint()
-    ns.db.trackPoint = { point or "CENTER", rel or "CENTER", x or 0, y or 0 }
+    local L = ns.TrackLook
+    ns.PinCorner(frame, (L("GrowY") == "UP" and "BOTTOM" or "TOP") .. (L("GrowX") == "LEFT" and "RIGHT" or "LEFT"), "trackPoint")
 end
 
 -- "Same look as the consumable bar" off: start the tracker's own look from the bar's.
@@ -431,6 +431,7 @@ function ns.TrackerUpdate()
         end
     end
     for i = n + 1, #pool do pool[i]:Hide() end
+    ns.PinCorner(frame, anchor, "trackPoint") -- grow away from the corner you placed
     frame:SetSize(math.max(40, cols * (size + gap) - gap), math.max(24, rows * (size + gap) - gap))
     if not frame.bg then
         frame.bg = frame:CreateTexture(nil, "BACKGROUND")
