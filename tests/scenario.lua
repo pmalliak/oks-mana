@@ -344,7 +344,9 @@ local shownBefore = #ns.TrackerItems()
 COMBAT = true; BAGS[13512] = 0; ns.TrackerUpdate(); eq(#ns.TrackerItems(), shownBefore, "no layout change in combat")
 COMBAT = false; ns.db.trackHideCombat = true; ns.TrackerUpdate(); eq(DRIVERS[OKSManaTracker], "[combat] hide; show")
 ns.db.trackHideCombat = false; ns.TrackerUpdate(); eq(DRIVERS[OKSManaTracker], nil)
+eq(OKSManaTrackerButton1:GetAttribute("useOnKeyDown"), false)
 ns.db.trackClick = false; T(); BAGS[13512] = 2
+COMBAT = true; ns.TrackerUpdate(); COMBAT = false -- plain icons painted too after click mode was on
 ns.ResetSteps("tracker"); RunTimers(); for _, r in ipairs(ns.db.trackItems) do assert(r.ref) end
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()

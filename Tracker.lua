@@ -82,8 +82,17 @@ local function Make()
     mover.text:SetText("Tracker: drag here")
     mover:EnableMouse(true)
     mover:RegisterForDrag("LeftButton")
-    mover:SetScript("OnDragStart", function() frame:StartMoving() end)
-    mover:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); SavePosition() end)
+    mover:SetScript("OnDragStart", function()
+        if InCombatLockdown() then return end -- it may hold secure buttons
+        frame.moving = true
+        frame:StartMoving()
+    end)
+    mover:SetScript("OnDragStop", function()
+        if not frame.moving then return end
+        frame.moving = nil
+        frame:StopMovingOrSizing()
+        SavePosition()
+    end)
 end
 
 local function MakeIcon(i, click)
@@ -91,6 +100,7 @@ local function MakeIcon(i, click)
     if click then
         b = CreateFrame("Button", "OKSManaTrackerButton" .. i, frame, "SecureActionButtonTemplate")
         b:RegisterForClicks("AnyUp")
+        b:SetAttribute("useOnKeyDown", false) -- else ActionButtonUseKeyDown ignores the up click
         b:SetAttribute("type1", "item")
         secure = true
     else
@@ -122,7 +132,7 @@ local function MakeIcon(i, click)
         ns.TipFor(self.itemId)
         if self.isNext then GameTooltip:AddLine("Your next press of the macro uses this one", 1, 0.82, 0) end
         if HiddenHere(self.itemId) then GameTooltip:AddLine("Hidden here (shown because the tracker is unlocked)", 1, 0.4, 0.4) end
-        if self.click then GameTooltip:AddLine("Click: use it (out of combat changes only)", 0.6, 0.6, 0.6) end
+        if self.click then GameTooltip:AddLine("Click: use it", 0.6, 0.6, 0.6) end
         GameTooltip:AddLine("Right click: where this item shows", 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
@@ -261,11 +271,15 @@ local function Groups()
                 -- one icon for the row: marked when the macro's next press is any of its items
                 local mark
                 for _, id in ipairs(items) do mark = mark or nextBy[id] end
-                next = setmetatable({ [one] = mark }, { __index = nextBy })
+                -- every item of the row carries the mark, so the icon keeps it in combat
+                -- even when the row's pick changes and the icon can't
+                next = {}
+                for _, id in ipairs(items) do next[id] = mark end
+                setmetatable(next, { __index = nextBy })
                 items, sum = { one }, total
             end
             if #items > 0 then
-                out[#out + 1] = { items = items, best = best, sum = sum, dim = not here, next = next }
+                out[#out + 1] = { items = items, best = best, sum = sum, dim = not here, next = next, row = row }
             end
         end
     end
@@ -348,7 +362,8 @@ function ns.TrackerUpdate()
     if not db then return end
     local lockdown = InCombatLockdown and InCombatLockdown()
     local fight = lockdown or (UnitAffectingCombat and UnitAffectingCombat("player"))
-    local fixed = lockdown and secure -- secure icons: paint only, no layout or show/hide
+    -- secure icons (or about to make some): paint only, no layout or show/hide
+    local fixed = lockdown and (secure or db.trackClick)
     local size = math.max(16, tonumber(L("Size")) or 32)
     local P = { size = size, edge = math.max(0, math.min(4, tonumber(L("Border")) or 1)),
         border = (ns.BorderColorOf and ns.BorderColorOf(L("BorderColor"))) or DIM,
@@ -359,11 +374,19 @@ function ns.TrackerUpdate()
     if P.cdSize <= 0 then P.cdSize = math.floor(size * 0.45 + 0.5) end
     if fixed then
         if not frame then return end
-        local byId = {}
-        for _, g in ipairs(Groups()) do for _, id in ipairs(g.items) do byId[id] = byId[id] or g end end
+        local byId, byRow = {}, {}
+        for _, g in ipairs(Groups()) do
+            byRow[g.row] = g
+            for _, id in ipairs(g.items) do byId[id] = byId[id] or g end
+        end
         local none = { next = {} }
-        for _, b in ipairs(sicons) do
-            if b:IsShown() and b.itemId then Paint(b, b.itemId, byId[b.itemId] or none, P) end
+        for _, pool in ipairs({ icons, sicons }) do
+            for _, b in ipairs(pool) do
+                if b:IsShown() and b.itemId then
+                    local g = (b.row and byRow[b.row] and byRow[b.row].sum and byRow[b.row]) or byId[b.itemId] or none
+                    Paint(b, b.itemId, g, P)
+                end
+            end
         end
         return
     end
@@ -395,7 +418,7 @@ function ns.TrackerUpdate()
             if col >= perRow then col = 0; row = row + 1 end
             n = n + 1
             local b = pool[n] or MakeIcon(n, click)
-            b.itemId = id
+            b.itemId, b.row = id, g.row
             if click then b:SetAttribute("item", "item:" .. id); b:SetAttribute("target-slot", 16) end -- oils go on the main hand, as on the bar
             b:SetSize(size, size)
             b:ClearAllPoints()
@@ -428,7 +451,12 @@ for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "UPDATE_MACROS
     ev:RegisterEvent(e)
 end
 local queued = false
-ev:SetScript("OnEvent", function()
+ev:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" and frame and frame.moving then
+        frame.moving = nil
+        frame:StopMovingOrSizing()
+        SavePosition()
+    end
     if queued or not ns.db then return end
     queued = true
     C_Timer.After(0.1, function()

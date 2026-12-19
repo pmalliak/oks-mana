@@ -426,8 +426,17 @@ local function MakeBar()
     mover.text:SetText("OKS Mana bar: drag to move, /okm lock")
     mover:EnableMouse(true)
     mover:RegisterForDrag("LeftButton")
-    mover:SetScript("OnDragStart", function() bar:StartMoving() end)
-    mover:SetScript("OnDragStop", function() bar:StopMovingOrSizing(); SavePosition() end)
+    mover:SetScript("OnDragStart", function()
+        if InCombatLockdown() then return end -- the bar holds secure buttons
+        bar.moving = true
+        bar:StartMoving()
+    end)
+    mover:SetScript("OnDragStop", function()
+        if not bar.moving then return end
+        bar.moving = nil
+        bar:StopMovingOrSizing()
+        SavePosition()
+    end)
 end
 
 -- Where the item picker pops out: "UP", "DOWN", "LEFT" or "RIGHT".
@@ -704,6 +713,7 @@ end
 -- Called on PLAYER_REGEN_DISABLED, just before combat lockdown starts.
 function ns.BarCombatStart()
     if flyout and flyout:IsShown() then flyout:Hide() end
+    if bar and bar.moving then bar.moving = nil; bar:StopMovingOrSizing(); SavePosition() end
 end
 
 function ns.BarCooldowns()
