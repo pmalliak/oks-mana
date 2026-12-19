@@ -9,8 +9,14 @@ local frame, mover
 local icons = {}
 local GOLD = { 1, 0.82, 0, 1 }
 local DIM = { 0.08, 0.08, 0.09, 1 }
--- next press: blue for the mana macro, red for the health macro
-local NEXT = { mana = { 0.25, 0.6, 1, 1 }, health = { 1, 0.3, 0.25, 1 } }
+-- next press colours (Tracker tab): blue for the mana macro, red for health by default
+local COLORS = { blue = { 0.25, 0.6, 1, 1 }, red = { 1, 0.3, 0.25, 1 }, green = { 0.3, 0.9, 0.35, 1 },
+    purple = { 0.7, 0.4, 1, 1 }, gold = { 1, 0.82, 0, 1 }, white = { 1, 1, 1, 1 } }
+local function NextColor(key)
+    local db = ns.db
+    if key == "mana" then return db.trackMarkMana and (COLORS[db.trackManaColor] or COLORS.blue) end
+    if key == "health" then return db.trackMarkHealth and (COLORS[db.trackHealthColor] or COLORS.red) end
+end
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 
@@ -37,7 +43,7 @@ local function Make()
     mover.text = mover:CreateFontString(nil, "OVERLAY")
     mover.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     mover.text:SetPoint("BOTTOM", mover, "TOP", 0, 2)
-    mover.text:SetText("OKS Mana tracker: drag to move, /okm lock")
+    mover.text:SetText("OKS Mana tracker: drag to move, lock it in /okm tracker")
     mover:EnableMouse(true)
     mover:RegisterForDrag("LeftButton")
     mover:SetScript("OnDragStart", function() frame:StartMoving() end)
@@ -61,7 +67,7 @@ local function MakeIcon(i)
     b.arrow:SetTextColor(1, 0.82, 0)
     b:EnableMouse(true)
     b:SetScript("OnEnter", function(self)
-        if not self.itemId or not ns.db.barTooltips then return end
+        if not self.itemId or not ns.db.trackTooltips then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         ns.TipFor(self.itemId)
         if self.isNext then GameTooltip:AddLine("Your next press of the macro uses this one", 1, 0.82, 0) end
@@ -118,7 +124,8 @@ local function Groups()
     if db.trackHealth then lists[#lists + 1] = "health" end
     if db.trackBar then lists[#lists + 1] = "bar" end
     for _, key in ipairs(lists) do
-        local nextIds = ns.LISTS[key].macro and MacroNext(key) or {}
+        local color = NextColor(key)
+        local nextIds = (color and ns.LISTS[key].macro) and MacroNext(key) or {}
         for _, step in ipairs(ns.Steps(key)) do
             if step.on then
                 local items = {}
@@ -127,7 +134,7 @@ local function Groups()
                 end
                 if #items > 0 then
                     local best = key == "bar" and ns.ItemFor(step) or ns.BestOf(step)
-                    out[#out + 1] = { items = items, best = best, nextIds = nextIds, nextColor = NEXT[key] or GOLD }
+                    out[#out + 1] = { items = items, best = best, nextIds = nextIds, nextColor = color or GOLD }
                 end
             end
         end
@@ -146,20 +153,30 @@ end
 function ns.TrackerUpdate()
     local db = ns.db
     if not db then return end
-    if not db.trackShown then
+    local fight = InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))
+    local show = db.trackShown and not (db.trackHideCombat and fight) and not (db.trackCombatOnly and not fight)
+    if not show and db.trackLocked then
         if frame then frame:Hide() end
         return
     end
     if not frame then Make() end
     frame:Show()
-    mover:SetShown(not db.barLocked)
+    mover:SetShown(not db.trackLocked)
+    frame:SetAlpha(math.max(10, math.min(100, tonumber(db.trackAlpha) or 100)) / 100)
     local size = math.max(16, tonumber(db.trackSize) or 28)
-    local gap = 3
-    local font = (ns.FontPath and ns.FontPath()) or STANDARD_TEXT_FONT
-    local n, rowW, maxW = 0, 0, 0
-    local groups = Groups()
-    for r, g in ipairs(groups) do
-        local x = 0
+    local gap = math.max(0, tonumber(db.trackSpacing) or 3)
+    local edge = math.max(0, math.min(4, tonumber(db.trackBorder) or 1))
+    local font = (ns.FontPath and ns.FontPath(db.trackFont)) or STANDARD_TEXT_FONT
+    local countSize = tonumber(db.trackCountSize) or 0
+    if countSize <= 0 then countSize = math.max(9, math.floor(size * 0.38)) end
+    local rowH = size + gap + (db.trackArrow and 8 or 0)
+    local up = db.trackGrowY == "UP"
+    local n, maxW, rowsUsed = 0, 0, 0
+    local groups = show and Groups() or {}
+    local x, row = 0, 0
+    for gi, g in ipairs(groups) do
+        if not db.trackOneLine and gi > 1 then row = row + 1; x = 0 end
+        if db.trackOneLine and gi > 1 then x = x + gap * 2 end
         for _, id in ipairs(g.items) do
             n = n + 1
             local b = icons[n] or MakeIcon(n)
@@ -167,38 +184,45 @@ function ns.TrackerUpdate()
             b.isNext = g.nextIds[id] and true or false
             b:SetSize(size, size)
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(r - 1) * (size + gap + 6) - 8)
+            local y = row * rowH + (db.trackArrow and 8 or 0)
+            if up then b:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", x, row * rowH)
+            else b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y) end
+            local e = b.isNext and math.max(2, edge) or edge
             b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPLEFT", b.isNext and 2 or 1, b.isNext and -2 or -1)
-            b.icon:SetPoint("BOTTOMRIGHT", b.isNext and -2 or -1, b.isNext and 2 or 1)
+            b.icon:SetPoint("TOPLEFT", e, -e)
+            b.icon:SetPoint("BOTTOMRIGHT", -e, e)
             b.icon:SetTexture(ns.IconOf(id))
             local count = ns.Count(id)
-            b.count:SetFont(font, math.max(9, math.floor(size * 0.38)), "OUTLINE")
+            b.count:SetFont(font, countSize, "OUTLINE")
             b.count:SetText(count)
+            b.count:SetShown(db.trackShowCount)
             b.icon:SetDesaturated(count == 0)
             b.icon:SetAlpha(count == 0 and 0.4 or 1)
-            local isBest = id == g.best
+            local isBest = db.trackGold and id == g.best
             local c = (b.isNext and g.nextColor) or (isBest and GOLD) or DIM
             b.edge:SetColorTexture(c[1], c[2], c[3], (isBest and not b.isNext) and 0.6 or 1)
+            b.edge:SetShown(e > 0)
             b.arrow:SetTextColor(g.nextColor[1], g.nextColor[2], g.nextColor[3])
             b.arrow:SetFont(font, math.max(10, math.floor(size * 0.4)), "OUTLINE")
-            b.arrow:SetShown(b.isNext)
-            Cooldown(b, id)
+            b.arrow:SetShown(b.isNext and db.trackArrow)
+            if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not db.trackCdNumbers) end
+            if db.trackCdShown then Cooldown(b, id) else b.cd:Clear() end
             b:Show()
             x = x + size + gap
+            maxW = math.max(maxW, x - gap)
         end
-        maxW = math.max(maxW, x - gap)
+        rowsUsed = row + 1
     end
     for i = n + 1, #icons do icons[i]:Hide() end
-    frame:SetSize(math.max(40, maxW), math.max(24, #groups * (size + gap + 6) + 8))
-    frame:SetShown(n > 0 or not db.barLocked)
+    frame:SetSize(math.max(40, maxW), math.max(24, rowsUsed * rowH))
+    frame:SetShown(n > 0 or not db.trackLocked)
 end
 
 -- counts and the macro's next item change without anything else rebuilding: bags,
 -- cooldowns, macro edits. All display only, so this also runs in combat.
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "UPDATE_MACROS", "PLAYER_EQUIPMENT_CHANGED",
-    "ACTIONBAR_UPDATE_STATE", "SPELL_UPDATE_COOLDOWN" }) do
+    "ACTIONBAR_UPDATE_STATE", "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
     ev:RegisterEvent(e)
 end
 local queued = false

@@ -13,8 +13,9 @@ ns.LISTS = {
     health = { macro = "OKSHealth", field = "healthSteps", label = "Health" },
 }
 ns.LISTS.bar = { field = "barItems", label = "Bar", isBar = true }
+ns.LISTS.tracker = { field = "barItems", label = "Tracker", isTracker = true } -- settings only
 ns.ORDER = { "mana", "health" }        -- the lists that are macros
-ns.TABS = { "mana", "health", "bar" }  -- the window's tabs
+ns.TABS = { "mana", "health", "bar", "tracker" }  -- the window's tabs
 ns.MACRO = "OKSMana"
 ns.view = "mana" -- the list the window shows and edits
 ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata)(ADDON, "Version") or "?"
@@ -70,6 +71,10 @@ local DEFAULTS = {
     barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
     barCdNumbers = true, barCdSize = 0, barTooltips = true,
     trackShown = true, trackMana = true, trackHealth = true, trackBar = false, trackEmpty = false, trackSize = 28,
+    trackSpacing = 3, trackBorder = 1, trackAlpha = 100, trackShowCount = true, trackCountSize = 0, trackFont = "Default",
+    trackCdNumbers = false, trackCdShown = true, trackTooltips = true, trackOneLine = false, trackGrowY = "DOWN",
+    trackMarkMana = true, trackMarkHealth = true, trackManaColor = "blue", trackHealthColor = "red",
+    trackGold = true, trackArrow = true, trackLocked = true, trackHideCombat = false, trackCombatOnly = false,
     minimapAngle = 215,
 }
 
@@ -515,7 +520,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         ns.db = OKSManaDB
         for k, v in pairs(DEFAULTS) do if ns.db[k] == nil then ns.db[k] = v end end
         for _, list in pairs(ns.LISTS) do
-            if type(ns.db[list.field]) ~= "table" then ns.db[list.field] = CopySteps(list.defaults) end
+            if list.defaults and type(ns.db[list.field]) ~= "table" then ns.db[list.field] = CopySteps(list.defaults) end
         end
         -- 0.4.9 split "rest" (towns, inns) from World: buttons hidden in the World start hidden there too
         if not ns.db.restSplit then
@@ -600,8 +605,8 @@ SlashCmdList.OKSMANA = function(msg)
         end
         if ns.WeaponInfo then print("  Weapon: " .. ns.WeaponInfo()) end
     elseif msg == "tracker" then
-        ns.db.trackShown = not ns.db.trackShown
-        ns.Changed()
+        ns.view = "tracker"
+        if ns.Show then ns.Show() end
     elseif msg == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif msg == "reset" then
