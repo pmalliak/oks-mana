@@ -6,6 +6,7 @@ local ADDON, ns = ...
 -- press (bright frame and arrow). It never uses anything, so it also updates in combat.
 
 local frame, mover
+local HiddenHere, ItemMenu -- below
 local icons = {}
 local GOLD = { 1, 0.82, 0, 1 }
 local DIM = { 0.08, 0.08, 0.09, 1 }
@@ -71,9 +72,12 @@ local function MakeIcon(i)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         ns.TipFor(self.itemId)
         if self.isNext then GameTooltip:AddLine("Your next press of the macro uses this one", 1, 0.82, 0) end
+        if HiddenHere(self.itemId) then GameTooltip:AddLine("Hidden here (shown because the tracker is unlocked)", 1, 0.4, 0.4) end
+        GameTooltip:AddLine("Right click: where this item shows", 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", GameTooltip_Hide)
+    b:SetScript("OnMouseUp", function(self, mouse) if mouse == "RightButton" then ItemMenu(self) end end)
     icons[i] = b
     return b
 end
@@ -116,6 +120,48 @@ local function MacroNext(key)
     return out
 end
 
+-- Per item show rules (right click an icon): db.trackHide[id] = { off = true, world = true, ... }
+-- Only the tracker reads them; the macros still use the item.
+function HiddenHere(id)
+    local h = ns.db.trackHide and ns.db.trackHide[id]
+    if not h then return false end
+    if h.off then return true end
+    local place, group = ns.Context()
+    return (h[place] or h[group]) and true or false
+end
+ns.TrackHiddenHere = HiddenHere
+
+local function SetHide(id, key, on)
+    ns.db.trackHide = ns.db.trackHide or {}
+    local h = ns.db.trackHide[id] or {}
+    h[key] = on or nil
+    ns.db.trackHide[id] = next(h) and h or nil
+    ns.TrackerUpdate()
+    if ns.RefreshUI then ns.RefreshUI() end
+end
+
+function ItemMenu(owner)
+    local id = owner.itemId
+    if not id then return end
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then
+        print("|cffffd100OKS Mana:|r this game version has no menus; use /okm tracker.")
+        return
+    end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle(ns.NameOf(id))
+        local function H(key) return ns.db.trackHide and ns.db.trackHide[id] and ns.db.trackHide[id][key] end
+        root:CreateCheckbox("Show in the tracker", function() return not H("off") end, function() SetHide(id, "off", not H("off")) end)
+        root:CreateDivider()
+        root:CreateTitle("Show it in")
+        for _, set in ipairs({ ns.WHERE, ns.GROUPS }) do
+            for _, kv in ipairs(set) do
+                local key = kv[1]
+                root:CreateCheckbox(kv[2], function() return not H(key) end, function() SetHide(id, key, not H(key)) end)
+            end
+        end
+    end)
+end
+
 -- Rows: { { items = {...}, best = id, nextIds = { [id] = true } }, ... }
 local function Groups()
     local db, out = ns.db, {}
@@ -130,7 +176,10 @@ local function Groups()
             if step.on then
                 local items = {}
                 for _, id in ipairs(step.items) do
-                    if not ns.IsSpell(id) and (ns.Count(id) > 0 or db.trackEmpty) then items[#items + 1] = id end
+                    if not ns.IsSpell(id) and (ns.Count(id) > 0 or db.trackEmpty)
+                        and (not HiddenHere(id) or not db.trackLocked) then
+                        items[#items + 1] = id
+                    end
                 end
                 if #items > 0 then
                     local best = key == "bar" and ns.ItemFor(step) or ns.BestOf(step)
@@ -196,8 +245,9 @@ function ns.TrackerUpdate()
             b.count:SetFont(font, countSize, "OUTLINE")
             b.count:SetText(count)
             b.count:SetShown(db.trackShowCount)
-            b.icon:SetDesaturated(count == 0)
-            b.icon:SetAlpha(count == 0 and 0.4 or 1)
+            local hiddenHere = HiddenHere(id)
+            b.icon:SetDesaturated(count == 0 or hiddenHere)
+            b.icon:SetAlpha((count == 0 or hiddenHere) and 0.4 or 1)
             local isBest = db.trackGold and id == g.best
             local c = (b.isNext and g.nextColor) or (isBest and GOLD) or DIM
             b.edge:SetColorTexture(c[1], c[2], c[3], (isBest and not b.isNext) and 0.6 or 1)
@@ -222,7 +272,8 @@ end
 -- cooldowns, macro edits. All display only, so this also runs in combat.
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "UPDATE_MACROS", "PLAYER_EQUIPMENT_CHANGED",
-    "ACTIONBAR_UPDATE_STATE", "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    "ACTIONBAR_UPDATE_STATE", "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE", "PLAYER_UPDATE_RESTING" }) do
     ev:RegisterEvent(e)
 end
 local queued = false

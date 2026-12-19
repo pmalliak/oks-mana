@@ -284,6 +284,10 @@ local qarg; QueryCastSequence = function(a) qarg = a; return 2, "item:13444", ni
 assert(qarg and qarg:find("^reset=combat"), "whole argument: " .. tostring(qarg))
 SlashCmdList.OKSMANA("tracker"); RunTimers(); eq(ns.view, "tracker"); ns.RefreshUI()
 ns.db.trackOneLine = true; ns.db.trackGrowY = "UP"; ns.db.trackLocked = false; ns.TrackerUpdate()
+ns.db.trackLocked = true; ns.db.trackOneLine = false; ns.db.trackGrowY = "DOWN"
+ns.db.trackHide = { [8008] = { off = true } }; assert(ns.TrackHiddenHere(8008)); ns.TrackerUpdate()
+ns.db.trackHide = { [8008] = { world = true } }; INSTANCE = { false, "none" }; assert(ns.TrackHiddenHere(8008) == (ns.Context() == "world"))
+ns.db.trackHide = nil
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()
 print("tracker done")

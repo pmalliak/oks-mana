@@ -247,7 +247,7 @@ local function RefreshRows()
     local isBar = ns.LISTS[ns.view].isBar
     local planned = {}
     if isTracker then
-        win:SetHeight(60 + 330 + 40)
+        win:SetHeight(60 + 380 + 40)
         win:SetScale(1)
         return
     end
@@ -548,7 +548,7 @@ local function Build()
     -- Tracker tab: settings only
     trackOpts = CreateFrame("Frame", nil, win)
     trackOpts:SetPoint("TOPLEFT", 0, -60)
-    trackOpts:SetSize(WIDTH, 330)
+    trackOpts:SetSize(WIDTH, 380)
     optParent = trackOpts
     local marks = { { "blue", "Blue" }, { "red", "Red" }, { "green", "Green" }, { "purple", "Purple" }, { "gold", "Gold" }, { "white", "White" } }
     local function Head(text, y)
@@ -588,7 +588,11 @@ local function Build()
     note:SetPoint("TOPLEFT", 12, -300)
     note:SetWidth(WIDTH - 24)
     note:SetWordWrap(true)
-    note:SetText("The order follows the Mana, Health and Bar tabs (move rows with ^ and v there). Use the button above to unlock and drag it.")
+    note:SetText("The order follows the Mana, Health and Bar tabs (move rows with ^ and v there). Use the button above to unlock and drag it. Right click an item on the tracker to choose where it shows (Rest, World, Dungeon, Raid, BG, Solo, Party, Raid grp); while unlocked, hidden items show greyed so you can still click them.")
+    local unhide = Button(trackOpts, "Show every item everywhere again", 230, 20, function()
+        ns.db.trackHide = nil; ns.Changed()
+    end, "Clears the per item choices made with right click.")
+    unhide:SetPoint("TOPLEFT", 12, -352)
     trackOpts:Hide()
 
     local modeLabel = Text(macroOpts, 12)
