@@ -69,6 +69,7 @@ local DEFAULTS = {
     barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
     barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
     barCdNumbers = true, barCdSize = 0, barTooltips = true,
+    trackShown = true, trackMana = true, trackHealth = true, trackBar = false, trackEmpty = false, trackSize = 28,
     minimapAngle = 215,
 }
 
@@ -409,6 +410,7 @@ local function Flush()
         timer = C_Timer.NewTimer(soonest + 0.2, function() timer = nil; ns.Update() end)
     end
     if ns.BarUpdate then ns.BarUpdate() end
+    if ns.TrackerUpdate then pcall(ns.TrackerUpdate) end
     if ns.RefreshUI then ns.RefreshUI() end
 end
 
@@ -597,6 +599,9 @@ SlashCmdList.OKSMANA = function(msg)
             print("  " .. tostring(e.name or e.key) .. ": " .. (why and ("|cffff6060hidden|r, " .. why) or "|cff60ff60shown|r"))
         end
         if ns.WeaponInfo then print("  Weapon: " .. ns.WeaponInfo()) end
+    elseif msg == "tracker" then
+        ns.db.trackShown = not ns.db.trackShown
+        ns.Changed()
     elseif msg == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif msg == "reset" then

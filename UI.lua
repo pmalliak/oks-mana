@@ -19,6 +19,7 @@ local rowsBy = {} -- [view] = rows
 local BAR_ROW_H = 72
 local function RowH() return ns.LISTS[ns.view].isBar and BAR_ROW_H or ROW_H end
 local tabs, drag = {}, nil
+local trackBox, trackBarBox
 local modeSeq, modeAll, skipBox, minimapBox, resetBox, preview, listHolder, listScroll, listThumb
 local macroOpts, barOpts, pvLabel, stepsLabel
 local barChecks, barNums, barCycles, growBtns = {}, {}, {}, {}
@@ -335,6 +336,8 @@ function ns.RefreshUI()
     modeAll:SetOn(ns.db.mode == "all")
     skipBox:SetChecked(ns.db.skipCooldown)
     minimapBox:SetChecked(ns.db.minimap)
+    trackBox:SetChecked(ns.db.trackShown)
+    trackBarBox:SetChecked(ns.db.trackBar)
     if not resetBox:HasFocus() then resetBox:SetText(tostring(ns.db.resetSeconds or 0)) end
     if isBar then
         local place, group = ns.Context()
@@ -539,6 +542,10 @@ local function Build()
     skipBox:SetPoint("TOPLEFT", 12, -40)
     minimapBox = Check(win, "Minimap button", function() ns.SetMinimap(not ns.db.minimap) end)
     minimapBox:SetPoint("BOTTOMLEFT", 12, 10)
+    trackBox = Check(win, "Tracker", function() ns.db.trackShown = not ns.db.trackShown; ns.Changed() end)
+    trackBox:SetPoint("BOTTOMLEFT", 150, 10)
+    trackBarBox = Check(win, "Tracker shows bar items too", function() ns.db.trackBar = not ns.db.trackBar; ns.Changed() end)
+    trackBarBox:SetPoint("BOTTOMLEFT", 240, 10)
 
     local resetLabel = Text(macroOpts, 12)
     resetLabel:SetPoint("TOPLEFT", 12, -64)

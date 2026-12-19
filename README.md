@@ -28,13 +28,17 @@ highest rank. Right click a button to pick another item or spell of its group (a
 arrow shows when there is one), and the "Buff" button on a row hides it while you have
 its buff (the item's or spell's own effect, or a buff name you type).
 
+The **tracker** shows every item of your mana and health steps with how many you have
+(and, if you want, your bar rows). A gold edge marks the item each step uses next, and an
+arrow marks what your next macro press uses. It is display only, so it updates in combat.
+
 Everything is yours to change: switch steps off, move them up or down, add any item
 (a trinket, another potion) as a new step or to an existing step, or remove items.
 Steps on cooldown are left out when the macro is rebuilt, and it comes back once ready.
 "All ready" mode uses every ready step on one press instead.
 
 Commands: `/oksmana` or `/okm` opens the window, `/okm macro` prints the macro,
-`/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button.
+`/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button, `/okm tracker` shows or hides the tracker, `/okm why` says why a bar row is hidden.
 
 Macros can't be changed in combat, so the macro is rebuilt as soon as combat ends.
 
