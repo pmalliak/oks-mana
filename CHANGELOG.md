@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.13 (2026-12-19)
+
+- Tracker: "Use items on click" together with "Only in combat" now shows the tracker in combat (it never showed after a fresh load).
+
 ## 0.5.12 (2026-12-19)
 
 - Tracker "Use items on click": clicks now work with the game's "cast on key down" setting.
