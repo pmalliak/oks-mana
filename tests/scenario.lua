@@ -335,6 +335,8 @@ ns.db.trackMana = true
 ns.view = "tracker"; ns.trackPage = "look"; ns.RefreshUI(); ns.trackPage = "items"; ns.RefreshUI()
 ns.db.trackUseBar = true; ns.db.barSize = 40; ns.TrackLookEdit("trackSpacing")
 eq(ns.db.trackUseBar, false, "own look after an edit"); eq(ns.db.trackSize, 40, "starts from the bar's look")
+ns.db.trackUseBar = true; ns.db.trackSize = 80; eq(ns.TrackFieldValue("trackSize"), 40, "field shows the bar's value")
+ns.TrackOwnLook(); eq(ns.db.trackSize, 40, "unticking copies the bar's look")
 ns.ResetSteps("tracker"); RunTimers(); for _, r in ipairs(ns.db.trackItems) do assert(r.ref) end
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()

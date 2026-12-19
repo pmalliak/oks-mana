@@ -17,6 +17,7 @@ local WIDTH, ROW_H, ICON = 506, 50, 20
 local win, selected, input = nil, nil, nil
 local rowsBy = {} -- [view] = rows
 local BAR_ROW_H = 72
+local function Val(field) return ns.TrackFieldValue and ns.TrackFieldValue(field) or ns.db[field] end
 local function BarLike() return ns.LISTS[ns.view].isBar or ns.LISTS[ns.view].isTracker end
 local function RowH() return BarLike() and BAR_ROW_H or ROW_H end
 local tabs, drag = {}, nil
@@ -364,15 +365,15 @@ function ns.RefreshUI()
         else
             drag.label:SetText(ns.db.barLocked and "Unlock the bar to move it" or "Lock the bar")
         end
-        for field, c in pairs(barChecks) do c:SetChecked(ns.db[field]) end
-        for field, e in pairs(barNums) do if not e:HasFocus() then e:SetText(tostring(ns.db[field] or "")) end end
+        for field, c in pairs(barChecks) do c:SetChecked(Val(field)) end
+        for field, e in pairs(barNums) do if not e:HasFocus() then e:SetText(tostring(Val(field) or "")) end end
         for field, b in pairs(barCycles) do
             local list = type(b.choices) == "function" and b.choices() or b.choices
-            local text = tostring(ns.db[field])
-            for _, c in ipairs(list) do if c[1] == ns.db[field] then text = c[2] end end
+            local text = tostring(Val(field))
+            for _, c in ipairs(list) do if c[1] == Val(field) then text = c[2] end end
             b.label:SetText(text)
         end
-        for _, g in ipairs(growBtns) do g:SetOn(ns.db[g.field] == g.value) end
+        for _, g in ipairs(growBtns) do g:SetOn(Val(g.field) == g.value) end
     else
         drag.label:SetText("Drag the " .. ns.LISTS[ns.view].macro .. " macro to your bars")
     end
@@ -500,8 +501,14 @@ local function Build()
     local optParent = barOpts
     local function BarCheck(label, x, y, field)
         local c = Check(optParent, label, function()
-            if ns.TrackLookEdit then ns.TrackLookEdit(field) end
-            ns.db[field] = not ns.db[field]; ns.Changed()
+            if field == "trackUseBar" and ns.db.trackUseBar and ns.TrackOwnLook then
+                ns.TrackOwnLook() -- own look starts from the bar's values
+            else
+                local v = not Val(field)
+                if ns.TrackLookEdit then ns.TrackLookEdit(field) end
+                ns.db[field] = v
+            end
+            ns.Changed()
         end)
         c:SetPoint("TOPLEFT", x, y)
         barChecks[field] = c
@@ -520,7 +527,7 @@ local function Build()
         Flat(e, BTN)
         local function Store(self)
             local n = tonumber(self:GetText())
-            if n and n ~= ns.db[field] then
+            if n and n ~= Val(field) then
                 if ns.TrackLookEdit then ns.TrackLookEdit(field) end
                 ns.db[field] = math.max(lo, math.min(hi, n))
             end
@@ -539,7 +546,7 @@ local function Build()
         b = Button(optParent, "", w, 20, function()
             local list = type(choices) == "function" and choices() or choices
             local at = 1
-            for i, c in ipairs(list) do if c[1] == ns.db[field] then at = i end end
+            for i, c in ipairs(list) do if c[1] == Val(field) then at = i end end
             if ns.TrackLookEdit then ns.TrackLookEdit(field) end
             ns.db[field] = list[at % #list + 1][1]
             ns.Changed()
@@ -556,7 +563,7 @@ local function Build()
         for _, kv in ipairs({ a, b }) do
             local v = kv[1]
             local btn = Button(optParent, kv[2], 50, 20, function()
-                if ns.db[field] ~= v and ns.TrackLookEdit then ns.TrackLookEdit(field) end
+                if Val(field) ~= v and ns.TrackLookEdit then ns.TrackLookEdit(field) end
                 ns.db[field] = v; ns.Changed()
             end)
             btn:SetPoint("LEFT", prev, "RIGHT", 6, 0)
