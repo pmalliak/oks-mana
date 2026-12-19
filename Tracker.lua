@@ -9,6 +9,8 @@ local frame, mover
 local icons = {}
 local GOLD = { 1, 0.82, 0, 1 }
 local DIM = { 0.08, 0.08, 0.09, 1 }
+-- next press: blue for the mana macro, red for the health macro
+local NEXT = { mana = { 0.25, 0.6, 1, 1 }, health = { 1, 0.3, 0.25, 1 } }
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 
@@ -70,14 +72,49 @@ local function MakeIcon(i)
     return b
 end
 
--- The item a macro's button shows right now (what #showtooltip shows = the next press).
-local function MacroNext(name)
-    if not GetMacroItem then return end
-    local ok, itemName = pcall(GetMacroItem, name)
-    if ok and type(itemName) == "string" and not Secret(itemName) then return itemName end
+-- What the macro uses on your next press, as a set of item ids. Worn items (the robe)
+-- have their own /use line: they count while off cooldown. The rest is the castsequence:
+-- QueryCastSequence names its current entry; else #showtooltip's item (GetMacroItem).
+local function IdFromLink(link)
+    if type(link) ~= "string" or Secret(link) then return end
+    return tonumber(link:match("item:(%d+)"))
 end
 
--- Rows: { { items = {...}, best = id, nextName = "..." }, ... }
+local function MacroNext(key)
+    local out = {}
+    local text = ns.macroText and ns.macroText[key]
+    if type(text) ~= "string" then return out end
+    local anyReady = false
+    for id in text:gmatch("/use item:(%d+)") do
+        id = tonumber(id)
+        if (ns.CooldownLeft(id) or 0) <= 0 then out[id] = true; anyReady = true end
+    end
+    local seq = text:match("/castsequence [^\n]*")
+    if seq then
+        local list = seq:gsub("^/castsequence%s+reset=%S+%s+", ""):gsub("^/castsequence%s+", "")
+        local ids = {}
+        for id in list:gmatch("item:(%d+)") do ids[#ids + 1] = tonumber(id) end
+        local found
+        if QueryCastSequence then
+            local ok, name = pcall(QueryCastSequence, list)
+            if ok and type(name) == "string" and not Secret(name) then
+                for _, id in ipairs(ids) do
+                    if ns.NameOf(id) == name then found = id; break end
+                end
+            end
+        end
+        if not found and not anyReady and GetMacroItem then
+            local ok, _, link = pcall(GetMacroItem, ns.LISTS[key].macro)
+            if ok then found = IdFromLink(link) end
+        end
+        if found then out[found] = true end
+    else
+        for id in text:gmatch("item:(%d+)") do out[tonumber(id)] = true end
+    end
+    return out
+end
+
+-- Rows: { { items = {...}, best = id, nextIds = { [id] = true } }, ... }
 local function Groups()
     local db, out = ns.db, {}
     local lists = {}
@@ -85,7 +122,7 @@ local function Groups()
     if db.trackHealth then lists[#lists + 1] = "health" end
     if db.trackBar then lists[#lists + 1] = "bar" end
     for _, key in ipairs(lists) do
-        local nextName = ns.LISTS[key].macro and MacroNext(ns.LISTS[key].macro)
+        local nextIds = ns.LISTS[key].macro and MacroNext(key) or {}
         for _, step in ipairs(ns.Steps(key)) do
             if step.on then
                 local items = {}
@@ -94,7 +131,7 @@ local function Groups()
                 end
                 if #items > 0 then
                     local best = key == "bar" and ns.ItemFor(step) or ns.BestOf(step)
-                    out[#out + 1] = { items = items, best = best, nextName = nextName }
+                    out[#out + 1] = { items = items, best = best, nextIds = nextIds, nextColor = NEXT[key] or GOLD }
                 end
             end
         end
@@ -131,23 +168,23 @@ function ns.TrackerUpdate()
             n = n + 1
             local b = icons[n] or MakeIcon(n)
             b.itemId = id
+            b.isNext = g.nextIds[id] and true or false
             b:SetSize(size, size)
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(r - 1) * (size + gap + 6) - 8)
             b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPLEFT", 1, -1)
-            b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+            b.icon:SetPoint("TOPLEFT", b.isNext and 2 or 1, b.isNext and -2 or -1)
+            b.icon:SetPoint("BOTTOMRIGHT", b.isNext and -2 or -1, b.isNext and 2 or 1)
             b.icon:SetTexture(ns.IconOf(id))
             local count = ns.Count(id)
             b.count:SetFont(font, math.max(9, math.floor(size * 0.38)), "OUTLINE")
             b.count:SetText(count)
             b.icon:SetDesaturated(count == 0)
             b.icon:SetAlpha(count == 0 and 0.4 or 1)
-            local name = ns.NameOf(id)
-            b.isNext = g.nextName ~= nil and name == g.nextName
             local isBest = id == g.best
-            local c = (b.isNext or isBest) and GOLD or DIM
+            local c = (b.isNext and g.nextColor) or (isBest and GOLD) or DIM
             b.edge:SetColorTexture(c[1], c[2], c[3], (isBest and not b.isNext) and 0.6 or 1)
+            b.arrow:SetTextColor(g.nextColor[1], g.nextColor[2], g.nextColor[3])
             b.arrow:SetFont(font, math.max(10, math.floor(size * 0.4)), "OUTLINE")
             b.arrow:SetShown(b.isNext)
             Cooldown(b, id)
