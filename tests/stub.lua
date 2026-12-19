@@ -70,7 +70,7 @@ local function obj(parent)
   return o
 end
 EVENTFRAMES = {}
-function CreateFrame(kind, name, parent) local o = obj(parent); o._kind = kind; if name then _G[name] = o end; return o end
+function CreateFrame(kind, name, parent) local o = obj(parent); o._kind = kind; o._name = name; o.GetName = function(s) return s._name end; if name then _G[name] = o end; return o end
 UIParent = obj(); Minimap = obj(); GameTooltip = obj()
 function Fire(e, ...) for f in pairs(EVENTFRAMES) do if f._events[e] and f._scripts.OnEvent then f._scripts.OnEvent(f, e, ...) end end end
 INSTANCE = { false, "none" }
@@ -102,3 +102,6 @@ function RegisterStateDriver(f, kind, rule) DRIVERS[f] = rule end
 function UnregisterStateDriver(f, kind) DRIVERS[f] = nil end
 WEAPON = { false, false }
 function GetWeaponEnchantInfo() return WEAPON[1], 0, 0, WEAPON[3] or 0, WEAPON[2], 0, 0, WEAPON[4] or 0 end
+BINDS = {}
+function ClearOverrideBindings(f) BINDS = {} end
+function SetOverrideBindingClick(f, prio, key, name, button) BINDS[key] = name end

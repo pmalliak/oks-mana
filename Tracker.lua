@@ -116,6 +116,9 @@ local function MakeIcon(i, click)
     b.count = b:CreateFontString(nil, "OVERLAY")
     b.count:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE") -- a font string needs a font before SetText
     b.count:SetPoint("BOTTOMRIGHT", -1, 2)
+    b.key = b:CreateFontString(nil, "OVERLAY")
+    b.key:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    b.key:SetPoint("TOPLEFT", 2, -2)
     b.arrow = b:CreateFontString(nil, "OVERLAY")
     b.arrow:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
     b.top = CreateFrame("Frame", nil, b)
@@ -206,6 +209,50 @@ local function SetHide(id, key, on)
     if ns.RefreshUI then ns.RefreshUI() end
 end
 
+-- Hotkeys for tracker items (with "Use items on click"): press a key to bind it.
+local capture
+local MODS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, UNKNOWN = true }
+function ns.SetTrackKey(id, key)
+    local keys = ns.db.trackKeys or {}
+    ns.db.trackKeys = keys
+    if key then for other, k in pairs(keys) do if k == key then keys[other] = nil end end end
+    keys[id] = key
+    ns.Changed()
+    if ns.TrackerUpdate then ns.TrackerUpdate() end
+end
+local function CaptureKey(id)
+    if InCombatLockdown() then print("|cffffd100OKS Mana:|r hotkeys can be set out of combat only."); return end
+    if not capture then
+        capture = CreateFrame("Frame", "OKSManaKeyCapture", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        capture:SetSize(300, 60)
+        capture:SetPoint("CENTER")
+        capture:SetFrameStrata("FULLSCREEN_DIALOG")
+        if capture.SetBackdrop then
+            capture:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+            capture:SetBackdropColor(0.06, 0.06, 0.07, 0.95)
+            capture:SetBackdropBorderColor(0.96, 0.66, 0.46, 1)
+        end
+        capture.text = capture:CreateFontString(nil, "OVERLAY")
+        capture.text:SetFont(STANDARD_TEXT_FONT, 12, "")
+        capture.text:SetPoint("CENTER")
+        capture.text:SetWidth(280)
+        capture:EnableKeyboard(true)
+        if capture.SetPropagateKeyboardInput then capture:SetPropagateKeyboardInput(false) end
+        capture:SetScript("OnKeyDown", function(self, key)
+            if MODS[key] then return end
+            self:Hide()
+            if key == "ESCAPE" then return end
+            if key == "BACKSPACE" or key == "DELETE" then ns.SetTrackKey(self.id, nil); return end
+            local k = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
+            ns.SetTrackKey(self.id, k)
+        end)
+    end
+    capture.id = id
+    capture.text:SetText("Press a key for " .. tostring(ns.NameOf(id)) .. "\n(Esc: cancel, Backspace: no key)")
+    capture:Show()
+end
+ns.CaptureTrackKey = CaptureKey
+
 function ItemMenu(owner)
     local id = owner.itemId
     if not id then return end
@@ -217,6 +264,9 @@ function ItemMenu(owner)
         root:CreateTitle(ns.NameOf(id))
         local function H(key) return ns.db.trackHide and ns.db.trackHide[id] and ns.db.trackHide[id][key] end
         root:CreateCheckbox("Show in the tracker", function() return not H("off") end, function() SetHide(id, "off", not H("off")) end)
+        local key = ns.db.trackKeys and ns.db.trackKeys[id]
+        root:CreateButton("Hotkey: " .. (key or "none") .. (ns.db.trackClick and "" or " (needs Use items on click)"), function() CaptureKey(id) end)
+        if key then root:CreateButton("Remove the hotkey", function() ns.SetTrackKey(id, nil) end) end
         root:CreateDivider()
         root:CreateTitle("Show it in")
         for _, set in ipairs({ ns.WHERE, ns.GROUPS }) do
@@ -293,6 +343,11 @@ local function Cooldown(b, id)
     -- secret in combat: keep the swipe that is already running
     if not ok or Secret(start) or Secret(duration) or not start or not duration then return end
     if start > 0 and duration > 1.5 then pcall(b.cd.SetCooldown, b.cd, start, duration) else b.cd:Clear() end
+end
+
+-- "SHIFT-F1" -> "sF1", like action bars
+function ns.ShortKey(k)
+    return (k:gsub("ALT%-", "a"):gsub("CTRL%-", "c"):gsub("SHIFT%-", "s"):gsub("MOUSEWHEELUP", "MwU"):gsub("MOUSEWHEELDOWN", "MwD"):gsub("BUTTON", "M"))
 end
 
 local cdFont
@@ -431,8 +486,22 @@ function ns.TrackerUpdate()
         end
     end
     for i = n + 1, #pool do pool[i]:Hide() end
-    ns.PinCorner(frame, anchor, "trackPoint") -- grow away from the corner you placed
+    -- hotkeys: override bindings that click the icon holding the item (out of combat only)
+    if ClearOverrideBindings then
+        ClearOverrideBindings(frame)
+        local keys = db.trackKeys or {}
+        for _, pb in ipairs(pool) do
+            local k = pb:IsShown() and keys[pb.itemId]
+            pb.key:SetText(k and ns.ShortKey(k) or "")
+            pb.key:SetShown(k and true or false)
+            if k and click and SetOverrideBindingClick then SetOverrideBindingClick(frame, true, k, pb:GetName(), "LeftButton") end
+        end
+    end
+    -- grow away from the corner you placed (old or other corner: size first, then pin)
+    local same = db.trackPoint and db.trackPoint[1] == anchor and db.trackPoint[2] == "BOTTOMLEFT"
+    if same then ns.PinCorner(frame, anchor, "trackPoint") end
     frame:SetSize(math.max(40, cols * (size + gap) - gap), math.max(24, rows * (size + gap) - gap))
+    if not same then ns.PinCorner(frame, anchor, "trackPoint") end
     if not frame.bg then
         frame.bg = frame:CreateTexture(nil, "BACKGROUND")
         frame.bg:SetPoint("TOPLEFT", -3, 3)
