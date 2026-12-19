@@ -248,10 +248,11 @@ function ns.BuffEnds(entry)
 end
 
 -- Seconds before the end when the button shows again (Bar tab: "Show again under", minutes).
--- Short buffs: at most a quarter of their whole length, so a 5 minute buff still hides.
+-- Short buffs (not much longer than the warning): a quarter of their length, so a
+-- 5 minute buff still hides; longer buffs get the full warning.
 local function WarnSeconds(dur)
     local w = math.max(0, tonumber(ns.db and ns.db.barBuffWarn) or 0) * 60
-    if dur and dur > 0 then w = math.min(w, dur / 4) end
+    if dur and dur > 0 and dur <= w * 1.5 then w = dur / 4 end
     return w
 end
 
@@ -329,9 +330,16 @@ local buttons = {}
 
 -- The countdown text: plain text from a time saved out of combat, so it also runs in combat.
 -- A buff renewed in a fight: the button can't change, but its countdown can.
+-- Keeps the old time when the new one can't be read (secret in combat); at most twice a second.
+local lastRefresh = 0
 function ns.BuffRefresh()
+    if GetTime() - lastRefresh < 0.5 then return end
+    lastRefresh = GetTime()
     for _, b in ipairs(buttons) do
-        if b:IsShown() and b.entry then b.buffEnds = ns.BuffSoon(b.entry) end
+        if b:IsShown() and b.entry and b.entry.buffHide then
+            local ends = ns.BuffEnds(b.entry)
+            if ends and ends ~= math.huge then b.buffEnds = ns.BuffSoon(b.entry) end
+        end
     end
     ns.BuffCountdown()
 end

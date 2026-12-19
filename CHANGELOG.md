@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.5.21 (2026-12-19)
+
+- Buff warning: buffs longer than about 7 minutes get the full warning again (0.5.20 shortened it for buffs under 20 minutes); only short buffs use a quarter of their length.
+- A countdown no longer disappears in combat when the game hides buff times; refresh is limited to twice a second.
+
 ## 0.5.20 (2026-12-19)
 
 - Short buffs (5 minutes or less) hide their button again: the warning is at most a quarter of the buff's length.
