@@ -254,6 +254,9 @@ HANDS[0][2].timeLeft = 3600000
 AURAS = { { name = "Short Buff", spellId = 4242, expirationTime = NOW + 200, duration = 240 } }
 assert(ns.Buffed({ items = {}, buff = "Short Buff", buffHide = true }), "short buff hides")
 AURAS[1].expirationTime = NOW + 30; assert(not ns.Buffed({ items = {}, buff = "Short Buff", buffHide = true }), "last quarter shows")
+AURAS[1] = { name = "Short Buff", spellId = 4242, expirationTime = NOW + 400, duration = 900 }
+assert(ns.Buffed({ items = {}, buff = "Short Buff", buffHide = true }), "15 min buff, 6:40 left: hidden")
+AURAS[1].expirationTime = NOW + 250; assert(not ns.Buffed({ items = {}, buff = "Short Buff", buffHide = true }), "15 min buff: full 5 min warning")
 AURAS = {}
 -- wrongly learned (oil = the imbue's id): the game's kinds still decide
 ns.db.enchantOf = { [20750] = 8716 }
