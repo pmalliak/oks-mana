@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.5.11 (2026-12-19)
+
+- Tracker: new option "Use items on click" (Tracker tab, Show). Left click uses the item (oils and stones go on the main hand), right click still opens the where-it-shows menu. While it is on, the tracker can't move or change its icons in combat: counts, marks and cooldowns still update, new or used-up items show after the fight.
+- Tracker cooldown numbers use the same font setup as the consumable bar, so "Cooldown numbers" and "Cooldown size" now show on the tracker too.
+
 ## 0.5.10 (2026-12-19)
 
 - Tracker Look page: on/off settings (Tooltips, Count, Cooldown numbers, Background) showed ticked when the bar had them off. Fixed.

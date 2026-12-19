@@ -337,6 +337,14 @@ ns.db.trackUseBar = true; ns.db.barSize = 40; ns.TrackLookEdit("trackSpacing")
 eq(ns.db.trackUseBar, false, "own look after an edit"); eq(ns.db.trackSize, 40, "starts from the bar's look")
 ns.db.trackUseBar = true; ns.db.trackSize = 80; eq(ns.TrackFieldValue("trackSize"), 40, "field shows the bar's value")
 ns.TrackOwnLook(); eq(ns.db.trackSize, 40, "unticking copies the bar's look")
+-- clickable icons: secure buttons with the item, fixed in combat, driver for combat hiding
+ns.db.trackClick = true; T()
+eq(OKSManaTrackerButton1:GetAttribute("type1"), "item"); starts(OKSManaTrackerButton1:GetAttribute("item"), "item:")
+local shownBefore = #ns.TrackerItems()
+COMBAT = true; BAGS[13512] = 0; ns.TrackerUpdate(); eq(#ns.TrackerItems(), shownBefore, "no layout change in combat")
+COMBAT = false; ns.db.trackHideCombat = true; ns.TrackerUpdate(); eq(DRIVERS[OKSManaTracker], "[combat] hide; show")
+ns.db.trackHideCombat = false; ns.TrackerUpdate(); eq(DRIVERS[OKSManaTracker], nil)
+ns.db.trackClick = false; T(); BAGS[13512] = 2
 ns.ResetSteps("tracker"); RunTimers(); for _, r in ipairs(ns.db.trackItems) do assert(r.ref) end
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()

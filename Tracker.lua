@@ -7,7 +7,10 @@ local ADDON, ns = ...
 
 local frame, mover
 local HiddenHere, ItemMenu -- below
-local icons = {}
+local icons = {}      -- plain icons (display only, free to change in combat)
+local sicons = {}     -- clickable icons (secure, "Use items on click"): fixed while in combat
+local secure = false  -- a clickable icon exists: the tracker can't move or resize in combat
+local driver          -- visibility state driver in use, if any
 local GOLD = { 1, 0.82, 0, 1 }
 local DIM = { 0.08, 0.08, 0.09, 1 }
 -- next press colours (Tracker tab): blue for the mana macro, red for health by default
@@ -83,8 +86,16 @@ local function Make()
     mover:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); SavePosition() end)
 end
 
-local function MakeIcon(i)
-    local b = CreateFrame("Frame", nil, frame)
+local function MakeIcon(i, click)
+    local b
+    if click then
+        b = CreateFrame("Button", "OKSManaTrackerButton" .. i, frame, "SecureActionButtonTemplate")
+        b:RegisterForClicks("AnyUp")
+        b:SetAttribute("type1", "item")
+        secure = true
+    else
+        b = CreateFrame("Frame", nil, frame)
+    end
     b.edge = b:CreateTexture(nil, "BACKGROUND")
     b.edge:SetAllPoints()
     b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -111,12 +122,19 @@ local function MakeIcon(i)
         ns.TipFor(self.itemId)
         if self.isNext then GameTooltip:AddLine("Your next press of the macro uses this one", 1, 0.82, 0) end
         if HiddenHere(self.itemId) then GameTooltip:AddLine("Hidden here (shown because the tracker is unlocked)", 1, 0.4, 0.4) end
+        if self.click then GameTooltip:AddLine("Click: use it (out of combat changes only)", 0.6, 0.6, 0.6) end
         GameTooltip:AddLine("Right click: where this item shows", 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", GameTooltip_Hide)
-    b:SetScript("OnMouseUp", function(self, mouse) if mouse == "RightButton" then ItemMenu(self) end end)
-    icons[i] = b
+    if click then
+        b.click = true
+        b:HookScript("PostClick", function(self, mouse) if mouse == "RightButton" then ItemMenu(self) end end)
+        sicons[i] = b
+    else
+        b:SetScript("OnMouseUp", function(self, mouse) if mouse == "RightButton" then ItemMenu(self) end end)
+        icons[i] = b
+    end
     return b
 end
 
@@ -258,8 +276,48 @@ local function Cooldown(b, id)
     local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
     if not f then return end
     local ok, start, duration = pcall(f, id)
+    -- secret in combat: keep the swipe that is already running
     if not ok or Secret(start) or Secret(duration) or not start or not duration then return end
-    if start > 0 and duration > 1.5 then b.cd:SetCooldown(start, duration) else b.cd:Clear() end
+    if start > 0 and duration > 1.5 then pcall(b.cd.SetCooldown, b.cd, start, duration) else b.cd:Clear() end
+end
+
+local cdFont
+-- Everything on an icon that may change in combat: picture, count, edge, mark, cooldown.
+local function Paint(b, id, g, P)
+    local db = ns.db
+    local nextColor = g.next[id]
+    b.isNext = nextColor and true or false
+    local e = b.isNext and math.max(2, P.edge) or P.edge
+    b.icon:ClearAllPoints()
+    b.icon:SetPoint("TOPLEFT", e, -e)
+    b.icon:SetPoint("BOTTOMRIGHT", -e, e)
+    b.icon:SetTexture(ns.IconOf(id))
+    local count = ns.Count(id)
+    b.count:SetFont(P.font, P.countSize, "OUTLINE")
+    b.count:SetText(g.sum or count)
+    b.count:SetShown(ns.TrackLook("ShowCount"))
+    local hiddenHere = HiddenHere(id) or g.dim
+    b.icon:SetDesaturated(count == 0 or hiddenHere)
+    b.icon:SetAlpha((count == 0 or hiddenHere) and 0.4 or 1)
+    local isBest = db.trackGold and id == g.best
+    local c = (b.isNext and nextColor) or (isBest and GOLD) or P.border
+    b.edge:SetColorTexture(c[1], c[2], c[3], (isBest and not b.isNext) and 0.8 or (c[4] or 1))
+    b.edge:SetShown(e > 0)
+    local ac = nextColor or GOLD
+    b.arrow:SetTextColor(ac[1], ac[2], ac[3])
+    b.arrow:SetFont(P.font, math.max(10, math.floor(P.size * 0.4)), "OUTLINE")
+    b.arrow:SetShown(b.isNext and db.trackArrow)
+    if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not ns.TrackLook("CdNumbers")) end
+    -- cooldown numbers: a font object, as the consumable bar does it
+    if b.cd.SetCountdownFont and CreateFont then
+        cdFont = cdFont or CreateFont("OKSManaTrackCdFont")
+        cdFont:SetFont(P.font, P.cdSize, "OUTLINE")
+        cdFont:SetTextColor(1, 1, 1)
+        b.cd:SetCountdownFont("OKSManaTrackCdFont")
+    end
+    local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
+    if fs and fs.SetFont then fs:SetFont(P.font, P.cdSize, "OUTLINE") end
+    if db.trackCdShown then Cooldown(b, id) else b.cd:Clear() end
 end
 
 -- Look: the consumable bar's own settings while "Same look as the consumable bar" is on,
@@ -276,32 +334,59 @@ function ns.TrackLook(name)
 end
 local L = ns.TrackLook
 
+-- Combat visibility for clickable icons: a state driver, since the tracker can't be
+-- shown or hidden by code in combat once it holds secure buttons.
+local function Driver(want)
+    if not RegisterStateDriver or want == driver then return end
+    if driver then UnregisterStateDriver(frame, "visibility") end
+    if want then RegisterStateDriver(frame, "visibility", want) end
+    driver = want
+end
+
 function ns.TrackerUpdate()
     local db = ns.db
     if not db then return end
-    local fight = InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))
-    local show = db.trackShown and not (db.trackHideCombat and fight) and not (db.trackCombatOnly and not fight)
+    local lockdown = InCombatLockdown and InCombatLockdown()
+    local fight = lockdown or (UnitAffectingCombat and UnitAffectingCombat("player"))
+    local fixed = lockdown and secure -- secure icons: paint only, no layout or show/hide
+    local size = math.max(16, tonumber(L("Size")) or 32)
+    local P = { size = size, edge = math.max(0, math.min(4, tonumber(L("Border")) or 1)),
+        border = (ns.BorderColorOf and ns.BorderColorOf(L("BorderColor"))) or DIM,
+        font = (ns.FontPath and ns.FontPath(L("Font"))) or STANDARD_TEXT_FONT }
+    P.countSize = tonumber(L("CountSize")) or 0
+    if P.countSize <= 0 then P.countSize = math.max(9, math.floor(size * 0.38)) end
+    P.cdSize = tonumber(L("CdSize")) or 0
+    if P.cdSize <= 0 then P.cdSize = math.floor(size * 0.45 + 0.5) end
+    if fixed then
+        if not frame then return end
+        local byId = {}
+        for _, g in ipairs(Groups()) do for _, id in ipairs(g.items) do byId[id] = byId[id] or g end end
+        local none = { next = {} }
+        for _, b in ipairs(sicons) do
+            if b:IsShown() and b.itemId then Paint(b, b.itemId, byId[b.itemId] or none, P) end
+        end
+        return
+    end
+    local useDriver = secure and db.trackShown and db.trackLocked
+        and ((db.trackHideCombat and "[combat] hide; show") or (db.trackCombatOnly and "[combat] show; hide")) or nil
+    local show = db.trackShown and (useDriver and true or (not (db.trackHideCombat and fight) and not (db.trackCombatOnly and not fight)))
     if not show and db.trackLocked then
-        if frame then frame:Hide() end
+        if frame then Driver(nil); frame:Hide() end
         return
     end
     if not frame then Make() end
-    frame:Show()
+    Driver(useDriver)
+    if not useDriver then frame:Show() end
     mover:SetShown(not db.trackLocked)
     frame:SetAlpha(math.max(10, math.min(100, tonumber(L("Alpha")) or 100)) / 100)
-    local size = math.max(16, tonumber(L("Size")) or 32)
     local gap = math.max(0, tonumber(L("Spacing")) or 3)
     local perRow = math.max(1, tonumber(L("PerRow")) or 12)
-    local edge = math.max(0, math.min(4, tonumber(L("Border")) or 1))
-    local border = (ns.BorderColorOf and ns.BorderColorOf(L("BorderColor"))) or DIM
-    local font = (ns.FontPath and ns.FontPath(L("Font"))) or STANDARD_TEXT_FONT
-    local countSize = tonumber(L("CountSize")) or 0
-    if countSize <= 0 then countSize = math.max(9, math.floor(size * 0.38)) end
-    local cdSize = tonumber(L("CdSize")) or 0
-    if cdSize <= 0 then cdSize = math.floor(size * 0.45 + 0.5) end
     local dx = L("GrowX") == "LEFT" and -1 or 1
     local dy = L("GrowY") == "UP" and 1 or -1
     local anchor = (dy < 0 and "TOP" or "BOTTOM") .. (dx > 0 and "LEFT" or "RIGHT")
+    local click = db.trackClick and true or false
+    local pool, other = click and sicons or icons, click and icons or sicons
+    for _, b in ipairs(other) do b:Hide() end
     local n, col, row, cols, rows = 0, 0, 0, 0, 0
     local groups = show and Groups() or {}
     for gi, g in ipairs(groups) do
@@ -309,44 +394,20 @@ function ns.TrackerUpdate()
         for _, id in ipairs(g.items) do
             if col >= perRow then col = 0; row = row + 1 end
             n = n + 1
-            local b = icons[n] or MakeIcon(n)
+            local b = pool[n] or MakeIcon(n, click)
             b.itemId = id
-            local nextColor = g.next[id]
-            b.isNext = nextColor and true or false
+            if click then b:SetAttribute("item", "item:" .. id); b:SetAttribute("target-slot", 16) end -- oils go on the main hand, as on the bar
             b:SetSize(size, size)
             b:ClearAllPoints()
             b:SetPoint(anchor, frame, anchor, dx * col * (size + gap), dy * row * (size + gap))
-            local e = b.isNext and math.max(2, edge) or edge
-            b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPLEFT", e, -e)
-            b.icon:SetPoint("BOTTOMRIGHT", -e, e)
-            b.icon:SetTexture(ns.IconOf(id))
-            local count = ns.Count(id)
-            b.count:SetFont(font, countSize, "OUTLINE")
-            b.count:SetText(g.sum or count)
-            b.count:SetShown(L("ShowCount"))
-            local hiddenHere = HiddenHere(id) or g.dim
-            b.icon:SetDesaturated(count == 0 or hiddenHere)
-            b.icon:SetAlpha((count == 0 or hiddenHere) and 0.4 or 1)
-            local isBest = db.trackGold and id == g.best
-            local c = (b.isNext and nextColor) or (isBest and GOLD) or border
-            b.edge:SetColorTexture(c[1], c[2], c[3], (isBest and not b.isNext) and 0.8 or (c[4] or 1))
-            b.edge:SetShown(e > 0)
-            local ac = nextColor or GOLD
-            b.arrow:SetTextColor(ac[1], ac[2], ac[3])
-            b.arrow:SetFont(font, math.max(10, math.floor(size * 0.4)), "OUTLINE")
-            b.arrow:SetShown(b.isNext and db.trackArrow)
-            if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(not L("CdNumbers")) end
-            local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
-            if fs and fs.SetFont then fs:SetFont(font, cdSize, "OUTLINE") end
-            if db.trackCdShown then Cooldown(b, id) else b.cd:Clear() end
+            Paint(b, id, g, P)
             b:Show()
             col = col + 1
             cols = math.max(cols, col)
             rows = row + 1
         end
     end
-    for i = n + 1, #icons do icons[i]:Hide() end
+    for i = n + 1, #pool do pool[i]:Hide() end
     frame:SetSize(math.max(40, cols * (size + gap) - gap), math.max(24, rows * (size + gap) - gap))
     if not frame.bg then
         frame.bg = frame:CreateTexture(nil, "BACKGROUND")
@@ -355,7 +416,7 @@ function ns.TrackerUpdate()
         frame.bg:SetColorTexture(0.055, 0.06, 0.065, 0.8)
     end
     frame.bg:SetShown(L("Backdrop") and n > 0)
-    frame:SetShown(n > 0 or not db.trackLocked)
+    if not useDriver then frame:SetShown(n > 0 or not db.trackLocked) end
 end
 
 -- counts and the macro's next item change without anything else rebuilding: bags,
@@ -383,6 +444,8 @@ end)
 -- The item ids the tracker shows right now, in order (for /okm why and tests).
 function ns.TrackerItems()
     local out = {}
-    for _, b in ipairs(icons) do if b:IsShown() then out[#out + 1] = b.itemId end end
+    for _, pool in ipairs({ icons, sicons }) do
+        for _, b in ipairs(pool) do if b:IsShown() then out[#out + 1] = b.itemId end end
+    end
     return out
 end

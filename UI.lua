@@ -622,6 +622,7 @@ local function Build()
     BarCheck("Items you have none of", 12, -48, "trackEmpty")
     BarCheck("Hide in combat", 200, -48, "trackHideCombat")
     BarCheck("Only in combat", 330, -48, "trackCombatOnly")
+    BarCheck("Use items on click", 370, -26, "trackClick")
     local prevPage
     for _, kv in ipairs({ { "items", "Items" }, { "look", "Look" } }) do
         local page = kv[1]
