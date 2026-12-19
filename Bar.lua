@@ -258,10 +258,13 @@ end
 
 -- Should this entry show here? Hidden when its place or its group is switched off,
 -- or while its buff is up.
+local function Fighting() return ns.inFight or (InCombatLockdown and InCombatLockdown()) and true or false end
 function ns.ShowsHere(entry, place, group)
     if not entry.on then return false end
     local hide = entry.hide or {}
     if hide[place] or hide[group] then return false end
+    if entry.combat == "in" and not Fighting() then return false end
+    if entry.combat == "out" and Fighting() then return false end
     return not ns.Buffed(entry)
 end
 
@@ -271,6 +274,8 @@ function ns.WhyHidden(entry, place, group)
     local hide = entry.hide or {}
     if hide[place] then return "hidden in " .. tostring(place) end
     if hide[group] then return "hidden in " .. tostring(group) end
+    if entry.combat == "in" and not Fighting() then return "set to show in combat only" end
+    if entry.combat == "out" and Fighting() then return "set to show out of combat only" end
     if entry.buffHide then
         local names, ids = PlayerBuffs()
         for _, w in ipairs(ns.BuffWords(entry)) do

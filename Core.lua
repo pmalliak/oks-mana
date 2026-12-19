@@ -87,7 +87,7 @@ local function CopySteps(src)
         for j, id in ipairs(s.items) do items[j] = id end
         local hide
         if s.hide then hide = {} for k, v in pairs(s.hide) do hide[k] = v end end
-        out[i] = { key = s.key, name = s.name, on = s.on, smallFirst = s.smallFirst, sumCount = s.sumCount, offHand = s.offHand, buffHide = s.buffHide, buff = s.buff, hide = hide, items = items }
+        out[i] = { key = s.key, name = s.name, on = s.on, smallFirst = s.smallFirst, sumCount = s.sumCount, combat = s.combat, offHand = s.offHand, buffHide = s.buffHide, buff = s.buff, hide = hide, items = items }
     end
     return out
 end
@@ -267,6 +267,14 @@ function ns.SetBuff(index, text)
     text = text and text:match("^%s*(.-)%s*$") or ""
     step.buff = text ~= "" and text or nil
     step.buffHide = true
+    ns.Changed()
+end
+
+-- Bar buttons: shown always (nil), only in combat ("in") or only out of combat ("out").
+function ns.CycleCombat(index)
+    local step = ns.Steps()[index]
+    if not step then return end
+    step.combat = (step.combat == nil and "in") or (step.combat == "in" and "out") or nil
     ns.Changed()
 end
 
@@ -623,6 +631,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
             if not InCombatLockdown() and ns.BarAuraChanged then ns.BarAuraChanged() end
         end)
     elseif event == "PLAYER_REGEN_DISABLED" then
+        ns.inFight = true -- bar buttons set to "In combat" / "Out of combat" swap now
         if ns.BarCombatStart then ns.BarCombatStart() end
         -- fires just before combat lockdown: write the macros one last time, from the
         -- bags as they are now and with steps on cooldown kept (moved last)
@@ -636,6 +645,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         if ns.BarCooldowns then ns.BarCooldowns() end
         if event == "BAG_UPDATE_COOLDOWN" and ns.db.skipCooldown and not InCombatLockdown() then ns.Update() end
     else
+        if event == "PLAYER_REGEN_ENABLED" then ns.inFight = false end
         ns.Update()
     end
 end)

@@ -353,4 +353,14 @@ ns.ResetSteps("tracker"); RunTimers(); for _, r in ipairs(ns.db.trackItems) do a
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()
 print("tracker done")
+-- bar buttons: in combat only / out of combat only, swapped as the fight starts
+Fire("PLAYER_REGEN_ENABLED"); ns.view = "bar"; ns.ResetSteps("bar"); RunTimers()
+local e1 = ns.Steps("bar")[1]; e1.hide = {}; BAGS[e1.items[1]] = 1
+local place, group = ns.Context()
+ns.CycleCombat(1); eq(e1.combat, "in"); assert(not ns.ShowsHere(e1, place, group), "in combat only")
+Fire("PLAYER_REGEN_DISABLED"); assert(ns.ShowsHere(e1, place, group), "shown in the fight")
+ns.CycleCombat(1); eq(e1.combat, "out"); assert(not ns.ShowsHere(e1, place, group))
+Fire("PLAYER_REGEN_ENABLED"); assert(ns.ShowsHere(e1, place, group))
+ns.CycleCombat(1); eq(e1.combat, nil); ns.RefreshUI(); ns.view = "mana"
+print("combat buttons done")
 

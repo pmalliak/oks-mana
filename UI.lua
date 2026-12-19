@@ -217,10 +217,14 @@ local function MakeRow(i, isBar)
         r.buff:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r.buff.label:SetFont(FONT, 10, "")
         r.buff:SetPoint("RIGHT", r.sum, "LEFT", -4, 0)
+        r.fight = Button(r, "Any time", 62, 16, function() ns.CycleCombat(r.index) end,
+            "Any time, In combat only, or Out of combat only. Click for the next. The bar swaps as a fight starts and ends.")
+        r.fight.label:SetFont(FONT, 10, "")
+        r.fight:SetPoint("RIGHT", r.buff, "LEFT", -4, 0)
         -- bar rows: the state sits on the icon line, the name runs up to the Buff button
         r.state:ClearAllPoints()
         r.state:SetPoint("BOTTOMRIGHT", -8, 30)
-        r.name:SetPoint("RIGHT", r.buff, "LEFT", -6, 0)
+        r.name:SetPoint("RIGHT", r.fight, "LEFT", -6, 0)
     else
         r.name:SetPoint("RIGHT", r.state, "LEFT", -6, 0)
     end
@@ -307,6 +311,11 @@ local function RefreshRows()
             r.hand:SetShown(items)
         end
         if r.buff and not isTracker then r.buff:Show(); r.buff:SetOn(step.buffHide) end
+        if r.fight then
+            r.fight:SetShown(not isTracker)
+            r.fight.label:SetText(step.combat == "in" and "In combat" or step.combat == "out" and "No combat" or "Any time")
+            r.fight:SetOn(step.combat ~= nil)
+        end
         if r.sum then
             r.sum.label:SetText(row.sumCount and "Sum: on" or "Sum: off")
             r.sum:SetOn(row.sumCount)

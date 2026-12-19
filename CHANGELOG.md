@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.14 (2026-12-19)
+
+- Bar tab: each button has "Any time / In combat / No combat" (click to switch). The bar swaps those buttons as a fight starts and ends; "/okm why" names the reason.
+
 ## 0.5.13 (2026-12-19)
 
 - Tracker: "Use items on click" together with "Only in combat" now shows the tracker in combat (it never showed after a fresh load).
