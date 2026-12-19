@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.6 (2026-12-19)
+
+- Tracker showed no items: its icons set text before a font, which the game refuses, so none were made. Fixed.
+
 ## 0.5.5 (2026-12-19)
 
 - Tracker: when unlocked, you drag it by a strip above the icons, so right click on a greyed (hidden) item works and you can bring back one item at a time.
