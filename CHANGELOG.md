@@ -1,5 +1,11 @@
 # OKS Mana
 
+## 0.5.20 (2026-12-19)
+
+- Short buffs (5 minutes or less) hide their button again: the warning is at most a quarter of the buff's length.
+- Renewing a buff in a fight updates the countdown (the button itself still changes after the fight).
+- /okm why no longer calls a button hidden while its buff is running low.
+
 ## 0.5.19 (2026-12-19)
 
 - Bar: buttons with Buff on come back when their buff (or weapon oil/imbue, or Well Fed) has under 5 minutes left, with a minutes:seconds countdown on top of the icon. Bar tab: "Buff buttons back with under (min, 0 = off)". The bar can only change out of combat, so a buff running low mid fight shows the button after the fight.

@@ -44,26 +44,27 @@ end
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 
 local function PlayerBuffs()
-    local names, ids = {}, {}
+    local names, ids, durs = {}, {}, {}
     for i = 1, 255 do
-        local name, sid, exp
+        local name, sid, exp, dur
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
             if not a then break end
-            name, sid, exp = a.name, a.spellId, a.expirationTime
+            name, sid, exp, dur = a.name, a.spellId, a.expirationTime, a.duration
         elseif UnitBuff then
             local r = { UnitBuff("player", i) }
             if not r[1] then break end
-            name, sid, exp = r[1], r[10], r[6]
+            name, sid, exp, dur = r[1], r[10], r[6], r[5]
         else
             break
         end
         -- value: when it runs out (GetTime clock), math.huge for no end or can't tell
         if type(exp) ~= "number" or Secret(exp) or exp <= 0 then exp = math.huge end
+        if type(dur) == "number" and not Secret(dur) and dur > 0 and exp ~= math.huge then durs[exp] = dur end
         if type(name) == "string" and not Secret(name) then names[name:lower()] = exp end
         if type(sid) == "number" and not Secret(sid) then ids[sid] = exp end
     end
-    return names, ids
+    return names, ids, durs
 end
 
 -- What the entry watches: numbers are spell IDs, strings are lower case buff names.
@@ -234,7 +235,7 @@ end
 -- When the entry's buff (or weapon effect) runs out, on the GetTime clock: math.huge
 -- when it has no end or the game can't tell, nil when you don't have it.
 function ns.BuffEnds(entry)
-    local names, ids = PlayerBuffs()
+    local names, ids, durs = PlayerBuffs()
     local best
     for _, w in ipairs(ns.BuffWords(entry)) do
         local ends
@@ -243,26 +244,31 @@ function ns.BuffEnds(entry)
         elseif type(w) == "string" then ends = names[w] end
         if ends and (not best or ends > best) then best = ends end
     end
-    return best
+    return best, best and durs[best]
 end
 
 -- Seconds before the end when the button shows again (Bar tab: "Show again under", minutes).
-local function WarnSeconds() return math.max(0, tonumber(ns.db and ns.db.barBuffWarn) or 0) * 60 end
+-- Short buffs: at most a quarter of their whole length, so a 5 minute buff still hides.
+local function WarnSeconds(dur)
+    local w = math.max(0, tonumber(ns.db and ns.db.barBuffWarn) or 0) * 60
+    if dur and dur > 0 then w = math.min(w, dur / 4) end
+    return w
+end
 
 -- Hidden while buffed, unless the buff ends within the warning time: then the button is
 -- back, with a countdown on it (ns.BuffSoon gives the end time).
 function ns.Buffed(entry)
     if not entry.buffHide then return false end
-    local ends = ns.BuffEnds(entry)
+    local ends, dur = ns.BuffEnds(entry)
     if not ends then return false end
-    local warn = WarnSeconds()
+    local warn = WarnSeconds(dur)
     if warn > 0 and ends ~= math.huge and ends - GetTime() <= warn then return false end
     return true
 end
 function ns.BuffSoon(entry)
     if not entry.buffHide then return nil end
-    local ends = ns.BuffEnds(entry)
-    local warn = WarnSeconds()
+    local ends, dur = ns.BuffEnds(entry)
+    local warn = WarnSeconds(dur)
     if ends and ends ~= math.huge and warn > 0 and ends - GetTime() <= warn and ends > GetTime() then return ends end
 end
 
@@ -300,7 +306,7 @@ function ns.WhyHidden(entry, place, group)
     if hide[group] then return "hidden in " .. tostring(group) end
     if entry.combat == "in" and not Fighting() then return "set to show in combat only" end
     if entry.combat == "out" and Fighting() then return "set to show out of combat only" end
-    if entry.buffHide then
+    if entry.buffHide and ns.Buffed(entry) then
         local names, ids = PlayerBuffs()
         for _, w in ipairs(ns.BuffWords(entry)) do
             if w == "weapon" then
@@ -322,6 +328,14 @@ local auraWaiting = false -- a buff changed while the picker was open
 local buttons = {}
 
 -- The countdown text: plain text from a time saved out of combat, so it also runs in combat.
+-- A buff renewed in a fight: the button can't change, but its countdown can.
+function ns.BuffRefresh()
+    for _, b in ipairs(buttons) do
+        if b:IsShown() and b.entry then b.buffEnds = ns.BuffSoon(b.entry) end
+    end
+    ns.BuffCountdown()
+end
+
 function ns.BuffCountdown()
     local now = GetTime()
     for _, b in ipairs(buttons) do
