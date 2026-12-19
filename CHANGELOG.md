@@ -1,5 +1,13 @@
 # OKS Mana
 
+## 0.5.18 (2026-12-19)
+
+- Tracker hotkeys: no more blocked action errors in fights with "Use items on click" off (bindings only change out of combat).
+- Turning the tracker off turns its hotkeys off.
+- A Sum row's icon takes a key set on any item of the row.
+- The key window closes when a fight starts.
+- Setting a key that already does something prints what it was bound to.
+
 ## 0.5.17 (2026-12-19)
 
 - Tracker hotkeys: right click an item on the tracker, "Hotkey", then press a key (with Shift, Ctrl or Alt if you like; Backspace removes it). Needs "Use items on click". The key shows on the icon. Set out of combat.

@@ -210,7 +210,7 @@ local function SetHide(id, key, on)
 end
 
 -- Hotkeys for tracker items (with "Use items on click"): press a key to bind it.
-local capture
+local capture -- the key window, made on first use
 local MODS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, UNKNOWN = true }
 function ns.SetTrackKey(id, key)
     local keys = ns.db.trackKeys or {}
@@ -244,6 +244,10 @@ local function CaptureKey(id)
             if key == "ESCAPE" then return end
             if key == "BACKSPACE" or key == "DELETE" then ns.SetTrackKey(self.id, nil); return end
             local k = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "") .. key
+            local was = GetBindingAction and GetBindingAction(k)
+            if was and was ~= "" then
+                print("|cffffd100OKS Mana:|r " .. k .. " was bound to " .. was .. "; the tracker takes it while it shows.")
+            end
             ns.SetTrackKey(self.id, k)
         end)
     end
@@ -449,7 +453,10 @@ function ns.TrackerUpdate()
         and ((db.trackHideCombat and "[combat] hide; show") or (db.trackCombatOnly and "[combat] show; hide")) or nil
     local show = db.trackShown and (useDriver and true or (not (db.trackHideCombat and fight) and not (db.trackCombatOnly and not fight)))
     if not show and db.trackLocked then
-        if frame then Driver(nil); frame:Hide() end
+        if frame then
+            if not lockdown and ClearOverrideBindings then ClearOverrideBindings(frame) end -- hidden: keys off
+            Driver(nil); frame:Hide()
+        end
         return
     end
     if not frame then Make() end
@@ -487,15 +494,19 @@ function ns.TrackerUpdate()
     end
     for i = n + 1, #pool do pool[i]:Hide() end
     -- hotkeys: override bindings that click the icon holding the item (out of combat only)
-    if ClearOverrideBindings then
-        ClearOverrideBindings(frame)
-        local keys = db.trackKeys or {}
-        for _, pb in ipairs(pool) do
-            local k = pb:IsShown() and keys[pb.itemId]
-            pb.key:SetText(k and ns.ShortKey(k) or "")
-            pb.key:SetShown(k and true or false)
-            if k and click and SetOverrideBindingClick then SetOverrideBindingClick(frame, true, k, pb:GetName(), "LeftButton") end
+    local canBind = not lockdown and ClearOverrideBindings
+    if canBind then ClearOverrideBindings(frame) end
+    local keys = db.trackKeys or {}
+    for _, pb in ipairs(pool) do
+        -- a Sum row's icon takes any key set on an item of its row
+        local k = pb:IsShown() and keys[pb.itemId]
+        if pb:IsShown() and not k and pb.row then
+            local src = ns.TrackSource(pb.row)
+            if src and pb.row.sumCount then for _, id in ipairs(src.items or {}) do k = k or keys[id] end end
         end
+        pb.key:SetText(k and ns.ShortKey(k) or "")
+        pb.key:SetShown(k and true or false)
+        if canBind and k and click and SetOverrideBindingClick then SetOverrideBindingClick(frame, true, k, pb:GetName(), "LeftButton") end
     end
     -- grow away from the corner you placed (old or other corner: size first, then pin)
     local same = db.trackPoint and db.trackPoint[1] == anchor and db.trackPoint[2] == "BOTTOMLEFT"
@@ -522,6 +533,7 @@ for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "UPDATE_MACROS
 end
 local queued = false
 ev:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" and capture and capture:IsShown() then capture:Hide() end
     if event == "PLAYER_REGEN_DISABLED" and frame and frame.moving then
         frame.moving = nil
         frame:StopMovingOrSizing()
