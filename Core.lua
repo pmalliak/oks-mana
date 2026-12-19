@@ -619,6 +619,7 @@ SlashCmdList.OKSMANA = function(msg)
         if ns.Show then ns.Show() end
     elseif msg == "lock" or msg == "unlock" then
         ns.db.barLocked = (msg == "lock")
+        ns.db.trackLocked = (msg == "lock")
         ns.Changed()
     else
         if ns.Toggle then ns.Toggle() end

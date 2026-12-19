@@ -38,7 +38,7 @@ Steps on cooldown are left out when the macro is rebuilt, and it comes back once
 "All ready" mode uses every ready step on one press instead.
 
 Commands: `/oksmana` or `/okm` opens the window, `/okm macro` prints the macro,
-`/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button, `/okm tracker` shows or hides the tracker, `/okm why` says why a bar row is hidden.
+`/okm health` and `/okm bar` open those tabs, `/okm lock` / `/okm unlock` lock or move the bar and the tracker, `/okm reset` puts the default steps back, `/okm minimap` shows or hides the minimap button, `/okm tracker` opens the tracker settings, `/okm why` says why a bar row is hidden.
 
 Macros can't be changed in combat, so the macro is rebuilt as soon as combat ends.
 

@@ -33,8 +33,11 @@ local function Make()
     if p then frame:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else frame:SetPoint("CENTER", UIParent, "CENTER", 0, -300) end
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
+    -- a handle strip above the icons, so the icons still take right clicks while unlocked
     mover = CreateFrame("Frame", nil, frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    mover:SetAllPoints()
+    mover:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 2)
+    mover:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 0, 2)
+    mover:SetHeight(16)
     mover:SetFrameLevel(frame:GetFrameLevel() + 20)
     if mover.SetBackdrop then
         mover:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
@@ -43,8 +46,8 @@ local function Make()
     end
     mover.text = mover:CreateFontString(nil, "OVERLAY")
     mover.text:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
-    mover.text:SetPoint("BOTTOM", mover, "TOP", 0, 2)
-    mover.text:SetText("OKS Mana tracker: drag to move, lock it in /okm tracker")
+    mover.text:SetPoint("CENTER", mover, "CENTER", 0, 0)
+    mover.text:SetText("Tracker: drag here")
     mover:EnableMouse(true)
     mover:RegisterForDrag("LeftButton")
     mover:SetScript("OnDragStart", function() frame:StartMoving() end)

@@ -1,5 +1,11 @@
 # OKS Mana
 
+## 0.5.5 (2026-12-19)
+
+- Tracker: when unlocked, you drag it by a strip above the icons, so right click on a greyed (hidden) item works and you can bring back one item at a time.
+- The Tracker tab's window has the right height.
+- /okm lock and /okm unlock move the tracker too.
+
 ## 0.5.4 (2026-12-19)
 
 - Tracker: right click any item to choose where it shows: on or off, and Rest, World, Dungeon, Raid, BG, Solo, Party, Raid grp. Only the tracker uses these; your macros still use the item. While the tracker is unlocked, hidden items show greyed so you can click them. "Show every item everywhere again" in the Tracker tab clears it all. The tracker also redraws when you change zone or group, in combat too.
