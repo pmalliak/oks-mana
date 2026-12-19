@@ -109,6 +109,12 @@ local function MakeIcon(row)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         ns.TipFor(self.id)
         GameTooltip:AddLine(" ")
+        local row = ns.Steps()[self.step]
+        if row and row.ref then
+            GameTooltip:AddLine("Order and items: change them on the " .. ns.LISTS[row.ref].label .. " tab", 0.6, 0.6, 0.6)
+            GameTooltip:Show()
+            return
+        end
         GameTooltip:AddLine("Shift+click: try it earlier in this step", 0.6, 0.6, 0.6)
         GameTooltip:AddLine("Ctrl+click: try it later", 0.6, 0.6, 0.6)
         GameTooltip:AddLine("Right click: remove it", 0.6, 0.6, 0.6)
@@ -493,7 +499,10 @@ local function Build()
 
     local optParent = barOpts
     local function BarCheck(label, x, y, field)
-        local c = Check(optParent, label, function() ns.db[field] = not ns.db[field]; ns.Changed() end)
+        local c = Check(optParent, label, function()
+            if ns.TrackLookEdit then ns.TrackLookEdit(field) end
+            ns.db[field] = not ns.db[field]; ns.Changed()
+        end)
         c:SetPoint("TOPLEFT", x, y)
         barChecks[field] = c
     end
@@ -511,7 +520,10 @@ local function Build()
         Flat(e, BTN)
         local function Store(self)
             local n = tonumber(self:GetText())
-            if n then ns.db[field] = math.max(lo, math.min(hi, n)) end
+            if n and n ~= ns.db[field] then
+                if ns.TrackLookEdit then ns.TrackLookEdit(field) end
+                ns.db[field] = math.max(lo, math.min(hi, n))
+            end
         end
         e:SetScript("OnEnterPressed", function(self) Store(self); self:ClearFocus(); ns.Changed() end)
         e:SetScript("OnEditFocusLost", function(self) Store(self); ns.Changed() end)
@@ -528,6 +540,7 @@ local function Build()
             local list = type(choices) == "function" and choices() or choices
             local at = 1
             for i, c in ipairs(list) do if c[1] == ns.db[field] then at = i end end
+            if ns.TrackLookEdit then ns.TrackLookEdit(field) end
             ns.db[field] = list[at % #list + 1][1]
             ns.Changed()
         end, "Click for the next choice.")
@@ -542,7 +555,10 @@ local function Build()
         local prev = l
         for _, kv in ipairs({ a, b }) do
             local v = kv[1]
-            local btn = Button(optParent, kv[2], 50, 20, function() ns.db[field] = v; ns.Changed() end)
+            local btn = Button(optParent, kv[2], 50, 20, function()
+                if ns.db[field] ~= v and ns.TrackLookEdit then ns.TrackLookEdit(field) end
+                ns.db[field] = v; ns.Changed()
+            end)
             btn:SetPoint("LEFT", prev, "RIGHT", 6, 0)
             btn.field, btn.value = field, v
             growBtns[#growBtns + 1] = btn

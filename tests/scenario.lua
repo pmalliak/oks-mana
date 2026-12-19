@@ -333,6 +333,8 @@ ns.db.trackMana = false; T(); for _, id in ipairs(ns.TrackerItems()) do assert(i
 ns.db.trackMana = true
 -- look page and reset
 ns.view = "tracker"; ns.trackPage = "look"; ns.RefreshUI(); ns.trackPage = "items"; ns.RefreshUI()
+ns.db.trackUseBar = true; ns.db.barSize = 40; ns.TrackLookEdit("trackSpacing")
+eq(ns.db.trackUseBar, false, "own look after an edit"); eq(ns.db.trackSize, 40, "starts from the bar's look")
 ns.ResetSteps("tracker"); RunTimers(); for _, r in ipairs(ns.db.trackItems) do assert(r.ref) end
 ns.db.trackShown = false; ns.db.trackLocked = true; ns.TrackerUpdate(); assert(not OKSManaTracker:IsShown())
 ns.view = "mana"; ns.RefreshUI()

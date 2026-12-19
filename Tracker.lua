@@ -26,6 +26,22 @@ local function SavePosition()
     ns.db.trackPoint = { point or "CENTER", rel or "CENTER", x or 0, y or 0 }
 end
 
+-- "Same look as the consumable bar" off: start the tracker's own look from the bar's.
+local LOOK_KEYS = { "Size", "PerRow", "Spacing", "GrowX", "GrowY", "Border", "BorderColor", "Alpha", "Backdrop",
+    "ShowCount", "CountSize", "Font", "CdNumbers", "CdSize", "Tooltips" }
+-- A look field of the tracker was changed in the window: it now uses its own look.
+function ns.TrackLookEdit(field)
+    for _, k in ipairs(LOOK_KEYS) do if field == "track" .. k then ns.TrackOwnLook(); return end end
+end
+function ns.TrackOwnLook()
+    local db = ns.db
+    if not db.trackUseBar then return end
+    for _, k in ipairs(LOOK_KEYS) do
+        if db["bar" .. k] ~= nil then db["track" .. k] = db["bar" .. k] end
+    end
+    db.trackUseBar = false
+end
+
 local function Make()
     frame = CreateFrame("Frame", "OKSManaTracker", UIParent)
     frame:SetSize(40, 40)
@@ -208,12 +224,17 @@ local function Groups()
             end
             local best = ns.BestOf(src)
             local sum
+            local next = nextBy
             if row.sumCount and #items > 1 then
                 local one = best or items[1]
+                -- one icon for the row: marked when the macro's next press is any of its items
+                local mark
+                for _, id in ipairs(items) do mark = mark or nextBy[id] end
+                next = setmetatable({ [one] = mark }, { __index = nextBy })
                 items, sum = { one }, total
             end
             if #items > 0 then
-                out[#out + 1] = { items = items, best = best, sum = sum, dim = not here, next = nextBy }
+                out[#out + 1] = { items = items, best = best, sum = sum, dim = not here, next = next }
             end
         end
     end
