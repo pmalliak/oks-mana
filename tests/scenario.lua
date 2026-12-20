@@ -398,6 +398,7 @@ Fire("PLAYER_REGEN_DISABLED"); assert(ns.ShowsHere(e1, place, group), "shown in 
 ns.CycleCombat(1); eq(e1.combat, "out"); assert(not ns.ShowsHere(e1, place, group))
 Fire("PLAYER_REGEN_ENABLED"); assert(ns.ShowsHere(e1, place, group))
 ns.CycleCombat(1); eq(e1.combat, nil); ns.RefreshUI(); ns.view = "mana"
+for i = 1, 30 do local b = _G["OKSManaBarButton" .. i]; if b and b:GetAttribute("type") == "spell" then eq(b:GetAttribute("unit"), "player", "spells on me") end end
 print("combat buttons done")
 -- corner pinning: grow left keeps the right edge
 local pinned = {}
