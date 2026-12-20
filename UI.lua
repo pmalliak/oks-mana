@@ -328,12 +328,13 @@ local function RefreshRows()
         if r.sum then
             r.sum.label:SetText(row.sumCount and "Sum: on" or "Sum: off")
             r.sum:SetOn(row.sumCount)
-            r.sum:SetShown(#step.items > 1)
+            r.sum:SetShown(#step.items > 1 and row.ref ~= "prof")
         end
         local best = ns.BestOf(step)
         if not row.on then r.state:SetText("off")
         elseif row.ref and not step.on then r.state:SetText("off in " .. ns.RefLabel(row.ref))
         elseif isTracker and not planned[row] then r.state:SetText("hidden here")
+        elseif row.ref == "prof" then r.state:SetText(#step.items == 0 and "open a profession window" or "")
         elseif not best then r.state:SetText("none")
         elseif isTracker then r.state:SetText("")
         elseif isBar and ns.Buffed(step) then r.state:SetText("buff up")
@@ -349,6 +350,7 @@ local function RefreshRows()
             b.id, b.step, b.pos = id, i, j
             b.tex:SetTexture(ItemIcon(id))
             local n = ns.Count(id)
+            if row.ref == "prof" and ns.ProfLeft then n = ns.ProfLeft(-id) > 0 and 0 or 1 end
             b.count:SetText(n > 1 and n or "")
             b.tex:SetDesaturated(n == 0)
             b:SetAlpha(n == 0 and 0.45 or 1)
