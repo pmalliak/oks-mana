@@ -383,6 +383,10 @@ local function hasMoon() for _, id in ipairs(ns.TrackerItems()) do if id == -185
 ns.TrackerUpdate(); assert(not hasMoon(), "mooncloth on cooldown: hidden")
 ns.db.trackProfBefore = 4; ns.TrackerUpdate(); assert(hasMoon(), "within 4 hours: shown"); eq(ns.ProfText(ns.ProfLeft(18560)), "3h")
 ns.db.trackProfBefore = 0; ns.db.profCds[me][18560] = time() - 5; ns.TrackerUpdate(); assert(hasMoon(), "ready: shown")
+-- transmutes: one icon, shared time
+ns.db.profCds[me] = { [17187] = time() + 100, [17559] = time() - 5 }
+local tl = ns.ProfList(); local nT = 0; for _, sid in ipairs(tl) do if sid == 17187 or sid == 17559 then nT = nT + 1 end end
+eq(nT, 1, "one transmute icon"); assert(ns.ProfLeft(17559) > 0, "shared cooldown")
 ns.db.profCds = nil; ns.db.trackShown = false; ns.TrackerUpdate()
 print("tracker done")
 -- bar buttons: in combat only / out of combat only, swapped as the fight starts

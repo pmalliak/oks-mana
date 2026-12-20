@@ -135,7 +135,7 @@ local function MakeIcon(i, click)
         ns.TipFor(self.itemId)
         if self.isNext then GameTooltip:AddLine("Your next press of the macro uses this one", 1, 0.82, 0) end
         if HiddenHere(self.itemId) then GameTooltip:AddLine("Hidden here (shown because the tracker is unlocked)", 1, 0.4, 0.4) end
-        if self.click then GameTooltip:AddLine("Click: use it", 0.6, 0.6, 0.6) end
+        if self.click and not ns.IsSpell(self.itemId) then GameTooltip:AddLine("Click: use it", 0.6, 0.6, 0.6) end
         GameTooltip:AddLine("Right click: where this item shows", 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
@@ -269,8 +269,10 @@ function ItemMenu(owner)
         local function H(key) return ns.db.trackHide and ns.db.trackHide[id] and ns.db.trackHide[id][key] end
         root:CreateCheckbox("Show in the tracker", function() return not H("off") end, function() SetHide(id, "off", not H("off")) end)
         local key = ns.db.trackKeys and ns.db.trackKeys[id]
-        root:CreateButton("Hotkey: " .. (key or "none") .. (ns.db.trackClick and "" or " (needs Use items on click)"), function() CaptureKey(id) end)
-        if key then root:CreateButton("Remove the hotkey", function() ns.SetTrackKey(id, nil) end) end
+        if not ns.IsSpell(id) then -- recipes can't be used from the tracker
+            root:CreateButton("Hotkey: " .. (key or "none") .. (ns.db.trackClick and "" or " (needs Use items on click)"), function() CaptureKey(id) end)
+            if key then root:CreateButton("Remove the hotkey", function() ns.SetTrackKey(id, nil) end) end
+        end
         root:CreateDivider()
         root:CreateTitle("Show it in")
         for _, set in ipairs({ ns.WHERE, ns.GROUPS }) do
@@ -328,7 +330,7 @@ local function Groups()
             local best = ns.BestOf(src)
             local sum
             local next = nextBy
-            if row.sumCount and #items > 1 then
+            if row.sumCount and #items > 1 and row.ref ~= "prof" then
                 local one = best or items[1]
                 -- one icon for the row: marked when the macro's next press is any of its items
                 local mark
@@ -382,7 +384,7 @@ local function Paint(b, id, g, P)
         b.count:SetText(ns.ProfText(left))
         count = left > 0 and 0 or 1
     end
-    b.count:SetShown(ns.TrackLook("ShowCount"))
+    b.count:SetShown(ns.TrackLook("ShowCount") or ns.IsSpell(id))
     local hiddenHere = HiddenHere(id) or g.dim
     b.icon:SetDesaturated(count == 0 or hiddenHere)
     b.icon:SetAlpha((count == 0 or hiddenHere) and 0.4 or 1)

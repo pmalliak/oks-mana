@@ -1,5 +1,11 @@
 # OKS Mana
 
+## 0.5.23 (2026-12-20)
+
+- Profession cooldowns: only your own profession window is read (not linked, guild or NPC windows, and only once it has loaded).
+- Transmutes share one cooldown: one icon for all of them, with one time.
+- Profession icons: no Sum, no hotkey or click hint (recipes are made in the profession window), time left always shown, settings row shows ready/greyed by the cooldown.
+
 ## 0.5.22 (2026-12-20)
 
 - Tracker: profession cooldowns (Mooncloth, transmutes and any other recipe with a cooldown you know) as their own tracker row "Professions: Profession cooldowns", moved and hidden like the other rows. An icon shows when the cooldown is ready; Look page, "Profession cooldowns: show this many hours before ready" shows it earlier with the time left on it (3d, 18h, 42m). Open each profession window once so the addon learns your recipes and their timers. New file Prof.lua.

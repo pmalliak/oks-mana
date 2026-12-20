@@ -8,7 +8,12 @@ local ADDON, ns = ...
 
 -- Forever spell IDs (cooldowns as listed for Forever: Mooncloth ~4 days, Arcanite ~2 days).
 ns.PROF_COOLDOWNS = { 18560, 17187, 11479, 11480, 17559, 17560, 17561, 17562, 17563,
-    17564, 17565, 17566, 25146 }
+    17564, 17565, 17566, 22430, 25146, 1289305, 1317279 }
+-- Transmutes share one cooldown (Forever, as NaowhForever lists them): one icon, one time.
+local SHARED = {}
+for _, sid in ipairs({ 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 22430, 25146, 1289305, 1317279 }) do
+    SHARED[sid] = true
+end
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 local function Char()
@@ -46,13 +51,21 @@ end
 
 local function Note(sid, left)
     local mine = Mine()
-    mine[sid] = time() + math.floor((left or 0) + 0.5)
+    local t = time() + math.floor((left or 0) + 0.5)
+    if SHARED[sid] and (left or 0) > 0 then
+        for other in pairs(SHARED) do if mine[other] then mine[other] = t end end
+    end
+    mine[sid] = t
 end
 
 -- Profession window open: every learned recipe with a cooldown.
 function ns.ProfScan()
     local T = C_TradeSkillUI
     if not (T and T.GetAllRecipeIDs) or not ns.db then return end
+    -- only your own window, fully loaded: not a link, a guild list or an NPC crafter
+    if T.IsTradeSkillReady and not T.IsTradeSkillReady() then return end
+    if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild())
+        or (T.IsNPCCrafting and T.IsNPCCrafting()) then return end
     local ok, ids = pcall(T.GetAllRecipeIDs)
     if not ok or type(ids) ~= "table" then return end
     local fixed = {}
@@ -77,8 +90,15 @@ function ns.ProfList()
     for _, sid in ipairs(ns.PROF_COOLDOWNS) do
         if not mine[sid] and IsPlayerSpell and IsPlayerSpell(sid) then Note(sid, LiveLeft(sid) or 0) end
     end
-    local out = {}
-    for sid in pairs(mine) do out[#out + 1] = sid end
+    local out, group = {}, nil
+    for sid in pairs(mine) do
+        if SHARED[sid] then
+            if not group or sid < group then group = sid end -- one icon for all transmutes
+        else
+            out[#out + 1] = sid
+        end
+    end
+    if group then out[#out + 1] = group end
     table.sort(out)
     return out
 end
@@ -89,6 +109,11 @@ function ns.ProfLeft(sid)
     local mine = Mine()
     if live and live > 0 then mine[sid] = time() + math.floor(live + 0.5); return live end
     local ready = mine[sid]
+    if SHARED[sid] then
+        for other in pairs(SHARED) do
+            if mine[other] and (not ready or mine[other] > ready) then ready = mine[other] end
+        end
+    end
     if not ready then return 0 end
     return math.max(0, ready - time())
 end
