@@ -300,7 +300,9 @@ local function Groups()
     for _, row in ipairs(db.trackItems or {}) do
         local src = ns.TrackSource(row)
         local use = row.on and src and true or false
-        if use and row.ref then
+        if use and row.ref == "prof" then
+            use = true
+        elseif use and row.ref then
             use = src.on and ((row.ref == "mana" and db.trackMana) or (row.ref == "health" and db.trackHealth)) and true or false
         end
         local hide = row.hide or {}
@@ -308,7 +310,13 @@ local function Groups()
         if use and (here or not db.trackLocked) then
             local items, total = {}, 0
             for _, id in ipairs(src.items or {}) do
-                if not ns.IsSpell(id) and not seen[id] then
+                if row.ref == "prof" then
+                    -- profession cooldowns: shown when ready (or within the hours set)
+                    if not seen[id] and ns.ProfShows(-id) and (not HiddenHere(id) or not db.trackLocked) then
+                        seen[id] = true
+                        items[#items + 1] = id
+                    end
+                elseif not ns.IsSpell(id) and not seen[id] then
                     seen[id] = true
                     local n = ns.Count(id)
                     total = total + n
@@ -368,6 +376,12 @@ local function Paint(b, id, g, P)
     local count = ns.Count(id)
     b.count:SetFont(P.font, P.countSize, "OUTLINE")
     b.count:SetText(g.sum or count)
+    if ns.IsSpell(id) and ns.ProfLeft then
+        -- profession cooldown: time left instead of a count, grey until ready
+        local left = ns.ProfLeft(-id)
+        b.count:SetText(ns.ProfText(left))
+        count = left > 0 and 0 or 1
+    end
     b.count:SetShown(ns.TrackLook("ShowCount"))
     local hiddenHere = HiddenHere(id) or g.dim
     b.icon:SetDesaturated(count == 0 or hiddenHere)
@@ -390,7 +404,7 @@ local function Paint(b, id, g, P)
     end
     local fs = b.cd.GetCountdownFontString and b.cd:GetCountdownFontString()
     if fs and fs.SetFont then fs:SetFont(P.font, P.cdSize, "OUTLINE") end
-    if db.trackCdShown then Cooldown(b, id) else b.cd:Clear() end
+    if db.trackCdShown and not ns.IsSpell(id) then Cooldown(b, id) else b.cd:Clear() end
 end
 
 -- Look: the consumable bar's own settings while "Same look as the consumable bar" is on,
@@ -481,7 +495,11 @@ function ns.TrackerUpdate()
             n = n + 1
             local b = pool[n] or MakeIcon(n, click)
             b.itemId, b.row = id, g.row
-            if click then b:SetAttribute("item", "item:" .. id); b:SetAttribute("target-slot", 16) end -- oils go on the main hand, as on the bar
+            if click and ns.IsSpell(id) then
+                b:SetAttribute("type1", nil); b:SetAttribute("item", nil) -- recipes are crafted in the profession window
+            elseif click then
+                b:SetAttribute("type1", "item"); b:SetAttribute("item", "item:" .. id); b:SetAttribute("target-slot", 16)
+            end -- oils go on the main hand, as on the bar
             b:SetSize(size, size)
             b:ClearAllPoints()
             b:SetPoint(anchor, frame, anchor, dx * col * (size + gap), dy * row * (size + gap))
