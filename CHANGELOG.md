@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.22 (2026-12-20)
+
+- Tracker: profession cooldowns (Mooncloth, transmutes and any other recipe with a cooldown you know) as their own tracker row "Professions: Profession cooldowns", moved and hidden like the other rows. An icon shows when the cooldown is ready; Look page, "Profession cooldowns: show this many hours before ready" shows it earlier with the time left on it (3d, 18h, 42m). Open each profession window once so the addon learns your recipes and their timers. New file Prof.lua.
+
 ## 0.5.21 (2026-12-19)
 
 - Buff warning: buffs longer than about 7 minutes get the full warning again (0.5.20 shortened it for buffs under 20 minutes); only short buffs use a quarter of their length.

@@ -32,7 +32,7 @@ The **tracker** has its own rows and its own order (Tracker tab, Items page): on
 mana and health step, plus any items you add. Moving rows there never changes the macros
 or the bar. Each row has the bar's place chips and Sum. A gold edge marks the item each row
 uses next, a coloured frame and arrow mark what your next macro press uses. It is display
-only, so it updates in combat. Its look follows the consumable bar unless you untick that. With "Use items on click" its icons use the item (layout fixed during combat).
+only, so it updates in combat. Its look follows the consumable bar unless you untick that. Profession cooldowns (Mooncloth, transmutes) get their own tracker row, shown when ready or a set number of hours before. With "Use items on click" its icons use the item (layout fixed during combat).
 
 Everything is yours to change: switch steps off, move them up or down, add any item
 (a trinket, another potion) as a new step or to an existing step, or remove items.
