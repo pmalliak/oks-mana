@@ -452,11 +452,13 @@ local function SetAction(b, id, offHand)
     if ns.IsSpell(id) then
         b:SetAttribute("type", "spell")
         b:SetAttribute("spell", ns.SpellName(-id) or -id)
+        b:SetAttribute("unit", "player") -- bar spells always go on you, whatever you target
         b:SetAttribute("item", nil)
         b:SetAttribute("target-slot", nil)
     else
         b:SetAttribute("type", "item")
         b:SetAttribute("spell", nil)
+        b:SetAttribute("unit", nil)
         b:SetAttribute("item", "item:" .. id)
         b:SetAttribute("target-slot", offHand and 17 or 16)
     end

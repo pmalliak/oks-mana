@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.24 (2026-12-20)
+
+- Bar: spells on the consumable bar always cast on you, whatever you have targeted.
+
 ## 0.5.23 (2026-12-20)
 
 - Profession cooldowns: only your own profession window is read (not linked, guild or NPC windows, and only once it has loaded).
