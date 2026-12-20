@@ -115,7 +115,7 @@ local function MakeIcon(row)
         GameTooltip:AddLine(" ")
         local row = ns.Steps()[self.step]
         if row and row.ref then
-            GameTooltip:AddLine("Order and items: change them on the " .. ns.LISTS[row.ref].label .. " tab", 0.6, 0.6, 0.6)
+            GameTooltip:AddLine("Order and items: " .. (row.ref == "prof" and "filled from your professions" or ("change them on the " .. ns.RefLabel(row.ref) .. " tab")), 0.6, 0.6, 0.6)
             GameTooltip:Show()
             return
         end
@@ -302,7 +302,7 @@ local function RefreshRows()
         if row.ref then
             -- a Mana or Health step: items, order and name come from that tab
             step = ns.TrackSource(row) or { items = {} }
-            r.name:SetText(ns.LISTS[row.ref].label .. ": " .. (step.name or "?"))
+            r.name:SetText(ns.RefLabel(row.ref) .. ": " .. (step.name or "?"))
         else
             r.name:SetText(step.name or "?")
         end
@@ -332,7 +332,7 @@ local function RefreshRows()
         end
         local best = ns.BestOf(step)
         if not row.on then r.state:SetText("off")
-        elseif row.ref and not step.on then r.state:SetText("off in " .. ns.LISTS[row.ref].label)
+        elseif row.ref and not step.on then r.state:SetText("off in " .. ns.RefLabel(row.ref))
         elseif isTracker and not planned[row] then r.state:SetText("hidden here")
         elseif not best then r.state:SetText("none")
         elseif isTracker then r.state:SetText("")
@@ -404,7 +404,7 @@ function ns.RefreshUI()
     minimapBox:SetChecked(ns.db.minimap)
     if not resetBox:HasFocus() then resetBox:SetText(tostring(ns.db.resetSeconds or 0)) end
     if isTracker and not trackItemsPage then
-        win:SetHeight(60 + 100 + 390 + 40)
+        win:SetHeight(60 + 100 + 420 + 40)
         win:SetScale(1)
         return
     end
@@ -655,7 +655,7 @@ local function Build()
 
     trackLook = CreateFrame("Frame", nil, win)
     trackLook:SetPoint("TOPLEFT", 0, -160)
-    trackLook:SetSize(WIDTH, 390)
+    trackLook:SetSize(WIDTH, 420)
     optParent = trackLook
     Head(trackLook, "Look", 0)
     BarCheck("Same look as the consumable bar (untick to set the tracker's own)", 12, -20, "trackUseBar")
@@ -694,6 +694,7 @@ local function Build()
         ns.Changed()
     end, "Clears the right click choices and the chips of every tracker row.")
     unhide:SetPoint("TOPLEFT", 12, -356)
+    NumBox("Profession cooldowns: show this many hours before ready (0 = when ready)", 12, -388, "trackProfBefore", 0, 240)
     trackLook:Hide()
 
     local modeLabel = Text(macroOpts, 12)

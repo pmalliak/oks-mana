@@ -304,7 +304,7 @@ ns.db.trackHide = nil
 -- 0.5.7: the tracker's own rows and order
 ns.db.trackShown = true; ns.db.trackLocked = true; ns.db.trackEmpty = false
 local rows = ns.db.trackItems
-local refs = 0; for _, r in ipairs(rows) do if r.ref then refs = refs + 1 end end
+local refs = 0; for _, r in ipairs(rows) do if r.ref and r.ref ~= "prof" then refs = refs + 1 end end
 eq(refs, #ns.Steps("mana") + #ns.Steps("health"), "one row per macro step")
 for _, r in ipairs(rows) do assert(r.ref, "no bar rows in the tracker") end
 local function T() ns.TrackerUpdate(); return table.concat(ns.TrackerItems(), ",") end
@@ -374,6 +374,16 @@ ns.db.trackShown = false; ns.TrackerUpdate(); eq(BINDS["F5"], nil, "hidden track
 local cleared = false; local realClear = ClearOverrideBindings; ClearOverrideBindings = function() cleared = true end
 ns.db.trackClick = false; ns.TrackerUpdate(); COMBAT = true; cleared = false; ns.TrackerUpdate(); COMBAT = false
 eq(cleared, false, "no binding calls in combat"); ClearOverrideBindings = realClear; ns.db.trackClick = false; ns.db.trackKeys = nil; ns.TrackerUpdate(); ns.db.trackShown = false
+-- profession cooldowns: one tracker row, shown when ready or within the hours set
+ns.db.trackShown = true; ns.db.trackLocked = true
+ns.db.profCds = nil; ns.ProfList()
+local me; for k in pairs(ns.db.profCds) do me = k end
+ns.db.profCds[me][18560] = time() + 3 * 3600
+local function hasMoon() for _, id in ipairs(ns.TrackerItems()) do if id == -18560 then return true end end end
+ns.TrackerUpdate(); assert(not hasMoon(), "mooncloth on cooldown: hidden")
+ns.db.trackProfBefore = 4; ns.TrackerUpdate(); assert(hasMoon(), "within 4 hours: shown"); eq(ns.ProfText(ns.ProfLeft(18560)), "3h")
+ns.db.trackProfBefore = 0; ns.db.profCds[me][18560] = time() - 5; ns.TrackerUpdate(); assert(hasMoon(), "ready: shown")
+ns.db.profCds = nil; ns.db.trackShown = false; ns.TrackerUpdate()
 print("tracker done")
 -- bar buttons: in combat only / out of combat only, swapped as the fight starts
 Fire("PLAYER_REGEN_ENABLED"); ns.view = "bar"; ns.ResetSteps("bar"); RunTimers()

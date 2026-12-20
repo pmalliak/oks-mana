@@ -70,7 +70,7 @@ local DEFAULTS = {
     barSpacing = 3, barGrowX = "RIGHT", barGrowY = "DOWN", barFlyDir = "AUTO", barBorder = 1, barBorderColor = "black",
     barAlpha = 100, barBackdrop = false, barShowCount = true, barCountSize = 11, barFont = "Default",
     barCdNumbers = true, barCdSize = 0, barTooltips = true, barBuffWarn = 5,
-    trackShown = true, trackMana = true, trackHealth = true, trackClick = false, trackEmpty = false, trackSize = 28,
+    trackShown = true, trackMana = true, trackHealth = true, trackClick = false, trackProfBefore = 0, trackEmpty = false, trackSize = 28,
     trackSpacing = 3, trackBorder = 1, trackAlpha = 100, trackShowCount = true, trackCountSize = 0, trackFont = "Default",
     trackCdNumbers = false, trackCdShown = true, trackTooltips = true, trackOneLine = false, trackGrowY = "DOWN",
     trackMarkMana = true, trackMarkHealth = true, trackManaColor = "blue", trackHealthColor = "red",
@@ -151,11 +151,23 @@ function ns.TrackSync()
             end
         end
     end
+    -- one row for profession cooldowns (Prof.lua), at the end when new
+    if not have["prof:prof"] then rows[#rows + 1] = { ref = "prof", key = "prof", on = true, hide = {}, items = {} } end
+end
+
+function ns.RefLabel(ref)
+    if ref == "prof" then return "Professions" end
+    return ns.LISTS[ref] and ns.LISTS[ref].label or tostring(ref)
 end
 
 -- The step a tracker row reads its items from: the macro step for ref rows, else itself.
 function ns.TrackSource(row)
     if not row.ref then return row end
+    if row.ref == "prof" then
+        local items = {}
+        for _, sid in ipairs(ns.ProfList and ns.ProfList() or {}) do items[#items + 1] = -sid end
+        return { name = "Profession cooldowns", on = true, items = items }
+    end
     for _, s in ipairs(ns.Steps(row.ref) or {}) do
         if s.key == row.key then return s end
     end
@@ -537,7 +549,7 @@ function ns.AddToStep(index, id)
     local step = ns.Steps()[index]
     if not step then return end
     if step.ref then
-        print("|cffffd100OKS Mana:|r this row follows the " .. ns.LISTS[step.ref].label .. " tab; add items there, or add a new row here.")
+        print("|cffffd100OKS Mana:|r this row fills itself (" .. ns.RefLabel(step.ref) .. "); add a new row for your own items.")
         return
     end
     for _, have in ipairs(step.items) do if have == id then return end end
