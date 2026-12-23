@@ -214,7 +214,7 @@ function ns.TrackSync()
         local r = rows[i]
         if r.ref then
             local id = r.ref .. ":" .. tostring(r.key)
-            if not ns.TrackSource(r) or have[id] then table.remove(rows, i) else have[id] = true end
+            if not ns.TrackSource(r, true) or have[id] then table.remove(rows, i) else have[id] = true end
         end
     end
     for _, key in ipairs(ns.ORDER) do
@@ -238,7 +238,9 @@ function ns.RefLabel(ref)
 end
 
 -- The step a tracker row reads its items from: the macro step for ref rows, else itself.
-function ns.TrackSource(row)
+-- any = true: also a step that is only in another place's order (the tracker keeps its
+-- row); without it, only the order the macro uses here.
+function ns.TrackSource(row, any)
     if not row.ref then return row end
     if row.ref == "prof" then
         local items = {}
@@ -246,7 +248,7 @@ function ns.TrackSource(row)
         return { name = "Profession cooldowns", on = true, items = items }
     end
     if not ns.LISTS[row.ref] then return end
-    for _, s in ipairs(ns.AllSteps(row.ref)) do
+    for _, s in ipairs(any and ns.AllSteps(row.ref) or ns.Steps(row.ref)) do
         if s.key == row.key then return s end
     end
 end

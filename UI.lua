@@ -312,7 +312,8 @@ local function RefreshRows()
         r.num:SetText(i .. ".")
         if row.ref then
             -- a Mana or Health step: items, order and name come from that tab
-            step = ns.TrackSource(row) or { items = {} }
+            step = ns.TrackSource(row) or ns.TrackSource(row, true) or { items = {} }
+            r.notHere = row.ref ~= "prof" and not ns.TrackSource(row)
             r.name:SetText(ns.RefLabel(row.ref) .. ": " .. (step.name or "?"))
         else
             r.name:SetText(step.name or "?")
@@ -343,12 +344,15 @@ local function RefreshRows()
         end
         local best = ns.BestOf(step)
         if not row.on then r.state:SetText("off")
+        elseif row.ref and r.notHere then r.state:SetText("not in this place's order")
         elseif row.ref and not step.on then r.state:SetText("off in " .. ns.RefLabel(row.ref))
         elseif isTracker and not planned[row] then r.state:SetText("hidden here")
         elseif row.ref == "prof" then r.state:SetText(#step.items == 0 and "open a profession window" or "")
         elseif not best then r.state:SetText("none")
         elseif isTracker then r.state:SetText("")
         elseif isBar and ns.Buffed(step) then r.state:SetText("buff up")
+        elseif not isBar and not isTracker and ns.Steps() ~= ns.Steps(ns.view) then
+            r.state:SetText("") -- editing another place's order: no live state for it
         elseif not planned[step] then r.state:SetText(isBar and "hidden" or "cooldown")
         else r.state:SetText("") end
         local edge = (selected == i) and ACCENT or EDGE
