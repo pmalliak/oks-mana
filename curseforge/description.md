@@ -13,6 +13,7 @@ A guild addon from **One Knight Stands** for WoW Forever. It keeps your mana and
 - **OKSMana**: one key for all your mana. Each press uses the next step in your order: Robe of the Archmage (only while you wear it), your best mana gem, your best mana potion, then Demonic or Dark Rune.
 - **OKSHealth**: the same for health: your best healthstone, then your best healing potion.
 - **Your order, your items**: switch steps off, move them up or down, add any item (a trinket, another potion) as a new step or to an existing one, or remove items.
+- **Own order per place**: World, Dungeon and Raid can each have their own steps and order.
 - **Big first or Small first** per step: use your strongest item, or burn the weak ones first.
 - **Skips cooldowns**: steps on cooldown are left out and come back when ready. "All ready" mode uses every ready step on one press instead.
 - The macros can't change in combat, so they are rebuilt as soon as combat ends.

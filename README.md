@@ -22,6 +22,10 @@ while the window is open.
 A second macro, **OKSHealth**, works the same way: your best healthstone, then your best
 healing potion. Switch between them with the Mana and Health tabs.
 
+World, Dungeon and Raid can each have their own steps and order: pick the place in the
+"Order for" dropdown and change it there (it starts as a copy of Everywhere). Rest and BG
+use World. The macro switches when you change zones, out of combat.
+
 Each step has a "Big first / Small first" button: use the strongest item you have from
 that step, or burn the weakest ones first.
 

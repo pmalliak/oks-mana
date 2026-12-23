@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.5.28 (2026-12-23)
+
+- Own steps and order per place for the Mana and Health macros: "Order for" dropdown (Everywhere, World, Dungeon, Raid). A place starts as a copy of Everywhere; places without their own order use Everywhere. Rest and BG use World. Defaults while a place is picked sets it back to the Everywhere order.
+- The macro preview says which order it uses right now.
+
 ## 0.5.27 (2026-12-23)
 
 - "Put on my action bar" also finds the macro by its name on any bar (bars 1 to 8), so it no longer adds a second copy when the bar shows the macro's item.

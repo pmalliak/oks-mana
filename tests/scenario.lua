@@ -456,3 +456,22 @@ GetActionText = function(s) if s == 9 then return "OKSMana" end end
 ACT = {}
 ns.PlaceMacro("mana"); assert(next(ACT) == nil, "found by name")
 GetActionInfo, GetActionText = nil, nil
+
+-- 0.5.28: own order per place
+ns.view = "mana"; ns.editPlace = nil; ns.db.placeSteps = nil
+local base = ns.Steps()
+ns.EditPlace("raid")
+assert(ns.Steps() ~= base, "raid copy")
+eq(#ns.Steps(), #base)
+ns.MoveStep(2, -1)
+local raidFirst = ns.Steps()[1].key
+assert(raidFirst ~= base[1].key, "raid order changed")
+local oldII = IsInInstance
+IsInInstance = function() return true, "raid" end
+eq(ns.MacroPlace(), "raid"); eq(ns.Steps("mana")[1].key, raidFirst)
+IsInInstance = function() return true, "party" end
+eq(ns.Steps("mana")[1].key, base[1].key)
+IsInInstance = oldII
+ns.ResetSteps() -- Defaults on a place = back to Everywhere
+assert(ns.PlaceCopy("mana", "raid") == nil and ns.editPlace == nil, "dropped")
+ns.TrackSync()
