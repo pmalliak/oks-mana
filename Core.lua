@@ -111,9 +111,63 @@ local function CopySteps(src)
 end
 ns.CopySteps = CopySteps
 
--- The steps of a list ("mana" or "health"), the shown one by default.
+-- Own order per place for the macros: db.placeSteps[list][place] is a full copy of the
+-- steps (World, Dungeon or Raid). No copy = the Everywhere steps. Rest and BG count as World.
+ns.PLACES = { { "world", "World" }, { "dungeon", "Dungeon" }, { "raid", "Raid" } }
+ns.editPlace = nil -- the order the window edits: nil = Everywhere
+
+function ns.MacroPlace()
+    local place = ns.Context and ns.Context() or "world"
+    if place == "dungeon" or place == "raid" then return place end
+    return "world"
+end
+
+local function PlaceCopy(key, place)
+    local all = ns.db and ns.db.placeSteps
+    return place and all and all[key] and all[key][place]
+end
+ns.PlaceCopy = PlaceCopy
+
+-- The steps of a list. ns.Steps() = what the window edits (the shown tab, the chosen
+-- place); ns.Steps(key) = what the macro uses here and now (the current place's order).
 function ns.Steps(key)
-    return ns.db[ns.LISTS[key or ns.view].field]
+    local k = key or ns.view
+    local list = ns.LISTS[k]
+    local base = ns.db[list.field]
+    if not list.macro then return base end
+    local place
+    if key then place = ns.MacroPlace() else place = ns.editPlace end
+    return PlaceCopy(k, place) or base
+end
+
+-- Every step of a macro list, in any place's order (the tracker keeps rows for all).
+function ns.AllSteps(key)
+    local out, seen = {}, {}
+    local function Add(list) for _, s in ipairs(list or {}) do if s.key and not seen[s.key] then seen[s.key] = true; out[#out + 1] = s end end end
+    Add(ns.Steps(key))
+    Add(ns.db[ns.LISTS[key].field])
+    for _, p in ipairs(ns.PLACES) do Add(PlaceCopy(key, p[1])) end
+    return out
+end
+
+-- Choose the order to edit; a place without its own order starts as a copy of Everywhere.
+function ns.EditPlace(place)
+    local key = ns.view
+    if place and ns.LISTS[key].macro and not PlaceCopy(key, place) then
+        ns.db.placeSteps = ns.db.placeSteps or {}
+        ns.db.placeSteps[key] = ns.db.placeSteps[key] or {}
+        ns.db.placeSteps[key][place] = CopySteps(ns.db[ns.LISTS[key].field])
+    end
+    ns.editPlace = place
+    ns.Changed()
+end
+
+-- Back to the Everywhere order for a place.
+function ns.DropPlace(key, place)
+    local all = ns.db.placeSteps
+    if all and all[key] then all[key][place] = nil end
+    if ns.editPlace == place and ns.view == key then ns.editPlace = nil end
+    ns.Changed()
 end
 
 function ns.ResetSteps(key)
@@ -122,6 +176,11 @@ function ns.ResetSteps(key)
         ns.db.trackItems = {}
         ns.TrackSync()
         ns.Changed()
+        return
+    end
+    if list.macro and ns.editPlace and PlaceCopy(key or ns.view, ns.editPlace) then
+        -- Defaults while editing a place: that place goes back to the Everywhere order
+        ns.DropPlace(key or ns.view, ns.editPlace)
         return
     end
     ns.db[list.field] = CopySteps(ForClass(list.defaults))
@@ -159,7 +218,7 @@ function ns.TrackSync()
         end
     end
     for _, key in ipairs(ns.ORDER) do
-        for _, s in ipairs(ns.Steps(key) or {}) do
+        for _, s in ipairs(ns.AllSteps(key)) do
             local id = key .. ":" .. tostring(s.key)
             if s.key and not have[id] then
                 local at = #rows + 1
@@ -186,7 +245,8 @@ function ns.TrackSource(row)
         for _, sid in ipairs(ns.ProfList and ns.ProfList() or {}) do items[#items + 1] = -sid end
         return { name = "Profession cooldowns", on = true, items = items }
     end
-    for _, s in ipairs(ns.Steps(row.ref) or {}) do
+    if not ns.LISTS[row.ref] then return end
+    for _, s in ipairs(ns.AllSteps(row.ref)) do
         if s.key == row.key then return s end
     end
 end
@@ -761,17 +821,19 @@ SlashCmdList.OKSMANA = function(msg)
         end
         if ns.WeaponInfo then print("  Weapon: " .. ns.WeaponInfo()) end
     elseif msg == "tracker" then
-        ns.view = "tracker"
+        ns.view = "tracker"; ns.editPlace = nil
         if ns.Show then ns.Show() end
     elseif msg == "minimap" then
         if ns.SetMinimap then ns.SetMinimap(not ns.db.minimap) end
     elseif msg == "reset" then
+        ns.editPlace = nil
+        ns.db.placeSteps = nil
         ns.ResetSteps("mana")
         ns.ResetSteps("health")
         ns.ResetSteps("bar")
         print("|cffffd100OKS Mana:|r steps reset to the defaults.")
     elseif msg == "health" or msg == "bar" then
-        ns.view = msg
+        ns.view = msg; ns.editPlace = nil
         if ns.Show then ns.Show() end
     elseif msg == "lock" or msg == "unlock" then
         ns.db.barLocked = (msg == "lock")

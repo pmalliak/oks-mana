@@ -440,7 +440,7 @@ function ns.RefreshUI()
         pvLabel:SetText("You are now in:")
         preview:SetText(table.concat(names, ", ") .. ". Bright chips = shown there.")
     else
-        pvLabel:SetText("Macro right now (rebuilt out of combat):")
+        pvLabel:SetText("Macro right now, " .. ns.PlaceName(ns.PlaceCopy(ns.view, ns.MacroPlace()) and ns.MacroPlace() or nil) .. " order (rebuilt out of combat):")
         preview:SetText(ns.BuildMacro(ns.view) or "")
     end
     if ns.addLabel then ns.addLabel:SetText(isBar and ns.addLabel.bar or ns.addLabel.macro) end
@@ -450,7 +450,12 @@ function ns.RefreshUI()
     stepsLabel:SetPoint("TOPLEFT", 12, -(top - 18))
     stepsLabel:SetText(isTracker and "Tracker rows, in tracker order (^ v). Chips: where each one shows."
         or isBar and "Bar buttons. Chips: where each one shows (bright = shown)."
-        or "Steps, in macro order. Each step uses the first item you have (gold edge).")
+        or ((ns.editPlace and (ns.PlaceName(ns.editPlace) .. " steps") or "Steps") .. ", in macro order. Each step uses the first item you have (gold edge)."))
+    if ns.placeDrop then
+        local own = ns.editPlace and ns.PlaceCopy(ns.view, ns.editPlace)
+        ns.placeDrop.label:SetText(ns.PlaceName(ns.editPlace) .. "  v")
+        ns.placeDrop:SetOn(own and true or false)
+    end
     listScroll:ClearAllPoints()
     listScroll:SetPoint("TOPLEFT", 12, -top)
     -- the window stays full size; past the screen height the rows scroll instead
@@ -553,7 +558,7 @@ local function Build()
     local prev
     for _, key in ipairs(ns.TABS) do
         local k = key
-        local t = Button(win, ns.LISTS[k].label, 56, 20, function() ns.view = k; selected = nil; ns.RefreshUI() end,
+        local t = Button(win, ns.LISTS[k].label, 56, 20, function() ns.view = k; ns.editPlace = nil; selected = nil; ns.RefreshUI() end,
             ns.LISTS[k].macro and ("Steps of the " .. ns.LISTS[k].macro .. " macro")
                 or (ns.LISTS[k].isTracker and "The tracker: what you carry and what the macros use next") or "The consumable bar")
         if prev then t:SetPoint("LEFT", prev, "RIGHT", 4, 0) else t:SetPoint("TOPRIGHT", -268, -6) end
@@ -771,6 +776,47 @@ local function Build()
 
     skipBox = Check(macroOpts, "Leave out steps on cooldown", function() ns.db.skipCooldown = not ns.db.skipCooldown; ns.Changed() end)
     skipBox:SetPoint("TOPLEFT", 12, -40)
+
+    -- Order per place: a dropdown of Everywhere, World, Dungeon, Raid
+    local placeLabel = Text(macroOpts, 12)
+    placeLabel:SetPoint("TOPLEFT", 268, -42)
+    placeLabel:SetText("Order for:")
+    local function PlaceName(p)
+        if not p then return "Everywhere" end
+        for _, kv in ipairs(ns.PLACES) do if kv[1] == p then return kv[2] end end
+        return p
+    end
+    local placeBtn
+    placeBtn = Button(macroOpts, "Everywhere  v", 150, 20, function()
+        local key = ns.view
+        local function Label(p)
+            if not p then return "Everywhere" end
+            return PlaceName(p) .. (ns.PlaceCopy(key, p) and "  (own order)" or "  (same as Everywhere)")
+        end
+        if MenuUtil and MenuUtil.CreateContextMenu then
+            MenuUtil.CreateContextMenu(placeBtn, function(_, root)
+                root:CreateTitle("Steps and order to edit")
+                root:CreateRadio(Label(nil), function() return ns.editPlace == nil end, function() ns.EditPlace(nil) end)
+                for _, kv in ipairs(ns.PLACES) do
+                    local p = kv[1]
+                    root:CreateRadio(Label(p), function() return ns.editPlace == p end, function() ns.EditPlace(p) end)
+                end
+                if ns.editPlace and ns.PlaceCopy(key, ns.editPlace) then
+                    root:CreateDivider()
+                    local p = ns.editPlace
+                    root:CreateButton(PlaceName(p) .. ": use the Everywhere order again", function() ns.DropPlace(key, p) end)
+                end
+            end)
+        else -- no menu API: step through the places
+            local order, at = { nil, "world", "dungeon", "raid" }, 1
+            for i = 1, 4 do if order[i] == ns.editPlace then at = i end end
+            ns.EditPlace(order[at % 4 + 1])
+        end
+    end, "World, Dungeon and Raid can each have their own steps and order (Rest and BG use World). "
+        .. "Pick one to edit it; it starts as a copy of Everywhere. Places without their own order use Everywhere.")
+    placeBtn:SetPoint("LEFT", placeLabel, "RIGHT", 8, 0)
+    ns.placeDrop = placeBtn
+    ns.PlaceName = PlaceName
     minimapBox = Check(win, "Minimap button", function() ns.SetMinimap(not ns.db.minimap) end)
     minimapBox:SetPoint("BOTTOMLEFT", 12, 10)
 
