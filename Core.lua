@@ -61,6 +61,19 @@ ns.DEFAULT_BAR = {
 }
 ns.LISTS.bar.defaults = ns.DEFAULT_BAR
 
+-- Defaults for your class: the Robe of the Archmage, mana gems and Frost power elixir
+-- are mage things, so other classes start without them.
+local MAGE_ONLY = { robe = true, gems = true, frostpower = true }
+local function ForClass(list)
+    local class
+    if UnitClass then class = select(2, UnitClass("player")) end
+    if class == "MAGE" or class == nil then return list end
+    local out = {}
+    for _, s in ipairs(list) do if not MAGE_ONLY[s.key] then out[#out + 1] = s end end
+    return out
+end
+ns.ForClass = ForClass
+
 local DEFAULTS = {
     mode = "sequence",     -- "sequence": one step per press; "all": every ready step at once
     skipCooldown = true,   -- leave out steps on cooldown when the macro is rebuilt
@@ -106,7 +119,7 @@ function ns.ResetSteps(key)
         ns.Changed()
         return
     end
-    ns.db[list.field] = CopySteps(list.defaults)
+    ns.db[list.field] = CopySteps(ForClass(list.defaults))
     ns.Changed()
 end
 
@@ -513,6 +526,26 @@ function ns.Changed()
     if ns.RefreshUI then ns.RefreshUI() end
 end
 
+-- Put the macro on the first empty action button (bars 1 to 6), out of combat.
+function ns.PlaceMacro(key)
+    if InCombatLockdown() then print("|cffffd100OKS Mana:|r out of combat only."); return end
+    local name = ns.LISTS[key or ns.view].macro
+    if not name or not PlaceAction or not HasAction then return end
+    if GetMacroInfo(name) == nil then pending = true; Flush() end
+    if not GetMacroInfo(name) then print("|cffffd100OKS Mana:|r the macro could not be made (macro slots full?)."); return end
+    for slot = 1, 72 do
+        if not HasAction(slot) then
+            ClearCursor()
+            PickupMacro(name)
+            PlaceAction(slot)
+            ClearCursor()
+            print(("|cffffd100OKS Mana:|r %s put on action button %d (bar %d, button %d)."):format(name, slot, math.floor((slot - 1) / 12) + 1, (slot - 1) % 12 + 1))
+            return
+        end
+    end
+    print("|cffffd100OKS Mana:|r no empty action button found; drag the macro onto a bar instead.")
+end
+
 function ns.PickupMacro(key)
     if InCombatLockdown() then return end
     local name = ns.LISTS[key or ns.view].macro
@@ -606,7 +639,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
         ns.db = OKSManaDB
         for k, v in pairs(DEFAULTS) do if ns.db[k] == nil then ns.db[k] = v end end
         for _, list in pairs(ns.LISTS) do
-            if list.defaults and type(ns.db[list.field]) ~= "table" then ns.db[list.field] = CopySteps(list.defaults) end
+            if list.defaults and type(ns.db[list.field]) ~= "table" then ns.db[list.field] = CopySteps(ForClass(list.defaults)) end
         end
         -- 0.4.9 split "rest" (towns, inns) from World: buttons hidden in the World start hidden there too
         if not ns.db.restSplit then

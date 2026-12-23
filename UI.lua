@@ -251,7 +251,15 @@ local function MakeRow(i, isBar)
         r.hand.label:SetFont(FONT, 10, "")
         r.hand:SetPoint("BOTTOMLEFT", x, 5)
     end
-    r:SetScript("OnClick", function() selected = r.index; ns.RefreshUI() end)
+    r:SetScript("OnClick", function()
+        local id = ns.CursorId and ns.CursorId()
+        if id then ClearCursor(); selected = r.index; ns.AddId(id, true); return end -- dropped on a row: add to it
+        selected = r.index; ns.RefreshUI()
+    end)
+    r:SetScript("OnReceiveDrag", function()
+        local id = ns.CursorId and ns.CursorId()
+        if id then ClearCursor(); selected = r.index; ns.AddId(id, true) end
+    end)
     r:SetScript("OnEnter", function(self) -- full name when the row cuts it off
         if not self.fullName then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -370,6 +378,12 @@ end
 
 function ns.RefreshUI()
     if not win or not win:IsShown() then return end
+    if ns.placeBtn then
+        local macroTab = ns.LISTS[ns.view].macro and true or false
+        ns.placeBtn:SetShown(macroTab)
+        drag:SetWidth(macroTab and (WIDTH - 24 - 154) or (WIDTH - 24))
+        drag:SetOn(macroTab)
+    end
     if selected and not ns.Steps()[selected] then selected = nil end
     RefreshRows()
     for key, t in pairs(tabs) do t:SetOn(key == ns.view) end
@@ -398,7 +412,7 @@ function ns.RefreshUI()
         end
         for _, g in ipairs(growBtns) do g:SetOn(Val(g.field) == g.value) end
     else
-        drag.label:SetText("Drag the " .. ns.LISTS[ns.view].macro .. " macro to your bars")
+        drag.label:SetText("Drag me to an action bar: " .. ns.LISTS[ns.view].macro .. " macro")
     end
     modeSeq:SetOn(ns.db.mode ~= "all")
     modeAll:SetOn(ns.db.mode == "all")
@@ -447,6 +461,31 @@ function ns.RefreshUI()
     win:SetScale(math.min(1, screen * 0.95 / height))
     if ns.ListThumb then ns.ListThumb() end
 end
+
+local function AddId(id, toStep)
+    if ns.IsSpell(id) and ns.LISTS[ns.view].macro then
+        print("|cffffd100OKS Mana:|r macros use items only; put spells on the Bar tab.")
+        return
+    end
+    if toStep then
+        if not selected then print("|cffffd100OKS Mana:|r click a row first, then add the item to it."); return end
+        ns.AddToStep(selected, id)
+    else
+        ns.AddStep(id)
+        selected = #ns.Steps()
+    end
+    print("|cffffd100OKS Mana:|r added " .. tostring(ns.NameOf(id)) .. " to the " .. ns.LISTS[ns.view].label .. " tab.")
+    ns.RefreshUI()
+end
+ns.AddId = AddId
+
+-- What is on the cursor (dragged from bags, the spellbook or an action bar): item or spell id.
+local function CursorId()
+    local kind, id, _, spellId = GetCursorInfo()
+    if kind == "item" and id then return id end
+    if kind == "spell" and (spellId or id) then return -(spellId or id) end
+end
+ns.CursorId = CursorId
 
 local function AddFromInput(toStep)
     local id = ns.ItemIdFrom(input:GetText())
@@ -506,6 +545,12 @@ local function Build()
         tabs[k] = t
         prev = t
     end
+    -- macro tabs: "Put on my action bar" next to the drag button
+    local place = Button(win, "Put on my action bar", 150, 24, function() ns.PlaceMacro() end,
+        "Puts the macro on the first empty action button of bars 1 to 6. Or drag the big button on the left onto any bar.")
+    place:SetPoint("TOPRIGHT", -12, -36)
+    place:SetOn(true)
+    ns.placeBtn = place
     drag = Button(win, "Drag the macro to your bars", WIDTH - 24, 24, function()
         if ns.LISTS[ns.view].isTracker then ns.db.trackLocked = not ns.db.trackLocked; ns.Changed()
         elseif ns.LISTS[ns.view].isBar then ns.db.barLocked = not ns.db.barLocked; ns.Changed() else ns.PickupMacro() end
@@ -777,9 +822,9 @@ local function Build()
     -- add items
     local addLabel = Text(win, 12)
     addLabel:SetPoint("TOPLEFT", listScroll, "BOTTOMLEFT", 0, -8)
-    addLabel:SetText("Add an item (id, shift+click, or drop it here):")
-    addLabel.bar = "Add an item or spell (id, s+spell id, spell name, shift+click, or drop):"
-    addLabel.macro = "Add an item (id, shift+click, or drop it here):"
+    addLabel:SetText("To add: drag an item onto this box or a row, or shift+click it in your bags.")
+    addLabel.bar = "To add: drag an item or spell (bags, spellbook) onto this box or a row, or shift+click it."
+    addLabel.macro = "To add: drag an item onto this box or a row, or shift+click it in your bags."
     ns.addLabel = addLabel
     input = CreateFrame("EditBox", "OKSManaInput", win, TEMPLATE)
     input:SetSize(WIDTH - 24, 22)
@@ -790,15 +835,10 @@ local function Build()
     Flat(input, BTN)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     input:SetScript("OnEnterPressed", function() AddFromInput(false) end)
+    -- dropped on the box: added straight away as a new row
     local function Drop(self)
-        local kind, id, _, spellId = GetCursorInfo()
-        if kind == "item" and id then
-            input:SetText(tostring(id))
-            ClearCursor()
-        elseif kind == "spell" and (spellId or id) then
-            input:SetText("s" .. tostring(spellId or id))
-            ClearCursor()
-        end
+        local id = ns.CursorId()
+        if id then ClearCursor(); ns.AddId(id, false) end
     end
     input:SetScript("OnReceiveDrag", Drop)
     input:SetScript("OnMouseDown", Drop)
@@ -829,13 +869,28 @@ local function Build()
 end
 
 -- Shift+click an item while the box has focus puts its link in the box.
-if hooksecurefunc and ChatEdit_InsertLink then
-    hooksecurefunc("ChatEdit_InsertLink", function(link)
-        if input and input:HasFocus() and type(link) == "string" then
-            local id = ns.ItemIdFrom(link)
-            if id then input:SetText(ns.IsSpell(id) and ("s" .. -id) or tostring(id)) end
-        end
-    end)
+-- Shift+click with the window open and no chat box open: adds it as a new row.
+local lastLink, lastAt
+local function OnLink(link)
+    if type(link) ~= "string" or not win or not win:IsShown() then return end
+    -- one click can reach both hooks (old name calls the new one)
+    local now = GetTime()
+    if link == lastLink and lastAt and now - lastAt < 0.2 then return end
+    lastLink, lastAt = link, now
+    local id = ns.ItemIdFrom(link)
+    if not id then return end
+    if input and input:HasFocus() then
+        input:SetText(ns.IsSpell(id) and ("s" .. -id) or tostring(id))
+        return
+    end
+    local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if chat and chat:IsShown() then return end
+    if ns.LISTS[ns.view].isTracker and ns.trackPage ~= "items" then return end
+    ns.AddId(id, false)
+end
+if hooksecurefunc then
+    if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", OnLink) end
+    if ChatFrameUtil and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", OnLink) end
 end
 
 function ns.Show()

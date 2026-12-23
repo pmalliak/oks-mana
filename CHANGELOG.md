@@ -1,5 +1,13 @@
 # OKS Mana
 
+## 0.5.25 (2026-12-23)
+
+- New characters get defaults for their class: the robe, mana gems and Frost power elixir only for mages. Saved settings are not changed; Defaults and `/okm reset` use the class list too.
+- "Put on my action bar" button on the Mana and Health tabs puts the macro on the first empty action button.
+- Drop an item or spell on the add box to add it as a new row straight away, or on a row to add it there.
+- Shift+click an item or spell while the window is open adds it (the add box no longer needs focus).
+- Short how-to text above the add box.
+
 ## 0.5.24 (2026-12-20)
 
 - Bar: spells on the consumable bar always cast on you, whatever you have targeted.

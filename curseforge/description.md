@@ -2,6 +2,12 @@
 
 A guild addon from **One Knight Stands** for WoW Forever. It keeps your mana and health macros up to date and gives you a consumable bar that shows the right buttons in the right place.
 
+## Getting started
+
+- Type `/okm`. On the Mana and Health tabs click **Put on my action bar**, or drag the big button onto a bar.
+- **Add things by dragging**: drop an item or spell from your bags or spellbook on the add box (new row) or on a row (added to it). Shift+click works too while the window is open.
+- **Class-aware defaults**: mages start with the Robe of the Archmage and mana gems; other classes start with potions and runes only.
+
 ## Macros
 
 - **OKSMana**: one key for all your mana. Each press uses the next step in your order: Robe of the Archmage (only while you wear it), your best mana gem, your best mana potion, then Demonic or Dark Rune.
