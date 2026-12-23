@@ -1,5 +1,10 @@
 # OKS Mana
 
+## 0.5.29 (2026-12-23)
+
+- Editing another place's order no longer marks every step "cooldown".
+- The tracker shows a Mana or Health row only when the step is in the order the macro uses where you are; the row is kept and the Tracker tab says "not in this place's order".
+
 ## 0.5.28 (2026-12-23)
 
 - Own steps and order per place for the Mana and Health macros: "Order for" dropdown (Everywhere, World, Dungeon, Raid). A place starts as a copy of Everywhere; places without their own order use Everywhere. Rest and BG use World. Defaults while a place is picked sets it back to the Everywhere order.

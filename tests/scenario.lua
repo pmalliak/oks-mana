@@ -475,3 +475,17 @@ IsInInstance = oldII
 ns.ResetSteps() -- Defaults on a place = back to Everywhere
 assert(ns.PlaceCopy("mana", "raid") == nil and ns.editPlace == nil, "dropped")
 ns.TrackSync()
+
+-- 0.5.29: tracker uses only the live place's steps
+ns.view = "mana"; ns.EditPlace("raid")
+local rs = ns.Steps(); local gone = table.remove(rs, 1)
+ns.Changed()
+local oldII2 = IsInInstance
+IsInInstance = function() return true, "raid" end
+local row
+for _, r in ipairs(ns.db.trackItems) do if r.ref == "mana" and r.key == gone.key then row = r end end
+assert(row, "row kept")
+assert(ns.TrackSource(row) == nil and ns.TrackSource(row, true), "not live in raid")
+IsInInstance = oldII2
+assert(ns.TrackSource(row), "live in world")
+ns.DropPlace("mana", "raid")
