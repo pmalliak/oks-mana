@@ -551,10 +551,12 @@ function ns.PlaceMacro(key)
         return "action slot " .. slot, nil
     end
     local index = GetMacroIndexByName and GetMacroIndexByName(name)
-    if index and index > 0 and GetActionInfo then
-        for slot = 1, 120 do
+    -- a macro showing an item can report the item's id, so its name counts too
+    if GetActionInfo then
+        for slot = 1, 180 do
             local kind, id = GetActionInfo(slot)
-            if kind == "macro" and id == index then
+            local text = GetActionText and GetActionText(slot)
+            if kind == "macro" and ((index and index > 0 and id == index) or text == name) then
                 local bar, n = Where(slot)
                 print(("|cffffd100OKS Mana:|r %s is already on your %s%s."):format(name, bar, n and (", button " .. n) or ""))
                 return
