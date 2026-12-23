@@ -10,8 +10,8 @@ in your order:
 3. Your best mana potion
 4. Demonic Rune or Dark Rune (they cost health)
 
-Mages get those four steps. Other classes start with potions and runes only (no robe, no
-gems), and the bar starts without Frost power elixir. Add anything else yourself.
+Mages get those four steps. Other mana users start with potions and runes only (no robe, no
+gems), warriors and rogues without mana items, and only mages get Frost power elixir on the bar.
 
 **Getting started:** open the window with `/okm`. On the Mana and Health tabs, click
 "Put on my action bar" to place the macro on your first empty action button, or drag the

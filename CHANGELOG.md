@@ -1,5 +1,14 @@
 # OKS Mana
 
+## 0.5.26 (2026-12-23)
+
+- "Put on my action bar" uses bars you can see: the extra bars that are turned on, then the main bar. It never uses page 2 of the main bar, and it tells you where the macro already is instead of placing a second copy.
+- Shift+click no longer adds an item while you type in another box (Auction House search, mail, other addons). The split-stack window that a shift+click on a bag stack opens is closed.
+- The Tracker tab takes items only, like the macro tabs.
+- Adding an item that is already in the row, or already has its own row, says so instead of adding it twice.
+- Dropping on a row's icon or place chip adds to that row.
+- Warriors and rogues start without mana potions, runes, flask and caster elixirs.
+
 ## 0.5.25 (2026-12-23)
 
 - New characters get defaults for their class: the robe, mana gems and Frost power elixir only for mages. Saved settings are not changed; Defaults and `/okm reset` use the class list too.
