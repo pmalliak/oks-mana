@@ -1,5 +1,9 @@
 # OKS Mana
 
+## 0.5.27 (2026-12-23)
+
+- "Put on my action bar" also finds the macro by its name on any bar (bars 1 to 8), so it no longer adds a second copy when the bar shows the macro's item.
+
 ## 0.5.26 (2026-12-23)
 
 - "Put on my action bar" uses bars you can see: the extra bars that are turned on, then the main bar. It never uses page 2 of the main bar, and it tells you where the macro already is instead of placing a second copy.

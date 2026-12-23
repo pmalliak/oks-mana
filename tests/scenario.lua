@@ -449,3 +449,10 @@ keys = {}
 for _, s in ipairs(ForClass(ns.DEFAULT_BAR)) do keys[s.key] = true end
 assert(not keys.flask and keys.food and not keys.arcane and not keys.mageblood, "warrior bar defaults")
 UnitClass = function() return "Mage", "MAGE" end
+
+-- macro reporting its item id: matched by name
+GetActionInfo = function(s) if s == 9 then return "macro", 13444 end end
+GetActionText = function(s) if s == 9 then return "OKSMana" end end
+ACT = {}
+ns.PlaceMacro("mana"); assert(next(ACT) == nil, "found by name")
+GetActionInfo, GetActionText = nil, nil
