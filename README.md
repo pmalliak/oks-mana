@@ -10,6 +10,15 @@ in your order:
 3. Your best mana potion
 4. Demonic Rune or Dark Rune (they cost health)
 
+Mages get those four steps. Other classes start with potions and runes only (no robe, no
+gems), and the bar starts without Frost power elixir. Add anything else yourself.
+
+**Getting started:** open the window with `/okm`. On the Mana and Health tabs, click
+"Put on my action bar" to place the macro on your first empty action button, or drag the
+big button onto any bar. To add an item or spell, drag it from your bags or spellbook onto
+the add box (it becomes a new row) or onto a row (it joins that row), or shift+click it
+while the window is open.
+
 A second macro, **OKSHealth**, works the same way: your best healthstone, then your best
 healing potion. Switch between them with the Mana and Health tabs.
 

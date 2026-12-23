@@ -409,3 +409,23 @@ ns.PinCorner(fake, "TOPRIGHT", "testPoint")
 eq(pinned[1], "TOPRIGHT"); eq(pinned[4], 300); eq(pinned[5], 500); eq(ns.db.testPoint[3], 300)
 ns.PinCorner(fake, "BOTTOMLEFT", "testPoint"); eq(pinned[4], 100); eq(pinned[5], 460); ns.db.testPoint = nil
 
+
+-- class-aware defaults: no robe, gems or frost power for other classes
+local ForClass = ns.ForClass
+UnitClass = function() return "Priest", "PRIEST" end
+local keys = {}
+for _, s in ipairs(ForClass(ns.DEFAULT_STEPS)) do keys[s.key] = true end
+assert(not keys.robe and not keys.gems and keys.potions and keys.runes, "priest mana defaults")
+keys = {}
+for _, s in ipairs(ForClass(ns.DEFAULT_BAR)) do keys[s.key] = true end
+assert(not keys.frostpower and keys.flask, "priest bar defaults")
+UnitClass = function() return "Mage", "MAGE" end
+eq(#ForClass(ns.DEFAULT_STEPS), #ns.DEFAULT_STEPS)
+
+-- Put on my action bar: first empty slot
+local ACT = { [1] = true, [2] = true }
+HasAction = function(s) return ACT[s] end
+PlaceAction = function(s) ACT[s] = PICKED end
+COMBAT = false
+ns.PlaceMacro("mana")
+eq(ACT[3], "OKSMana")
