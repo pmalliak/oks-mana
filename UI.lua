@@ -109,6 +109,8 @@ local function MakeIcon(row)
     b.count = Text(b, 10, 1, 1, 1)
     b.count:SetPoint("BOTTOMRIGHT", 0, 1)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    -- a drop on an icon counts as a drop on its row
+    b:SetScript("OnReceiveDrag", function() local f = row:GetScript("OnReceiveDrag"); if f then f(row) end end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         ns.TipFor(self.id)
@@ -243,6 +245,7 @@ local function MakeRow(i, isBar)
                 c:SetPoint("BOTTOMLEFT", x, 5)
                 x = x + 52
                 r.chips[#r.chips + 1] = c
+                c:SetScript("OnReceiveDrag", function() local f = r:GetScript("OnReceiveDrag"); if f then f(r) end end)
             end
             x = x + 4
         end
@@ -463,14 +466,26 @@ function ns.RefreshUI()
 end
 
 local function AddId(id, toStep)
-    if ns.IsSpell(id) and ns.LISTS[ns.view].macro then
-        print("|cffffd100OKS Mana:|r macros use items only; put spells on the Bar tab.")
+    if ns.IsSpell(id) and not ns.LISTS[ns.view].isBar then
+        print("|cffffd100OKS Mana:|r only the Bar tab takes spells; the macros and the tracker use items.")
         return
     end
     if toStep then
         if not selected then print("|cffffd100OKS Mana:|r click a row first, then add the item to it."); return end
+        local step = ns.Steps()[selected]
+        if not step or step.ref then ns.AddToStep(selected, id); return end -- ref rows explain themselves
+        for _, have in ipairs(step.items) do
+            if have == id then print("|cffffd100OKS Mana:|r " .. tostring(ns.NameOf(id)) .. " is already in that row."); return end
+        end
         ns.AddToStep(selected, id)
     else
+        for i, step in ipairs(ns.Steps()) do
+            if not step.ref and #step.items == 1 and step.items[1] == id then
+                selected = i; ns.RefreshUI()
+                print("|cffffd100OKS Mana:|r " .. tostring(ns.NameOf(id)) .. " already has its own row.")
+                return
+            end
+        end
         ns.AddStep(id)
         selected = #ns.Steps()
     end
@@ -479,7 +494,7 @@ local function AddId(id, toStep)
 end
 ns.AddId = AddId
 
--- What is on the cursor (dragged from bags, the spellbook or an action bar): item or spell id.
+-- What is on the cursor (dragged from bags or the spellbook): item or spell id.
 local function CursorId()
     local kind, id, _, spellId = GetCursorInfo()
     if kind == "item" and id then return id end
@@ -883,10 +898,17 @@ local function OnLink(link)
         input:SetText(ns.IsSpell(id) and ("s" .. -id) or tostring(id))
         return
     end
+    -- typing somewhere else (Auction House search, mail, another addon): leave it alone
+    local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+    if focus then return end
     local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
     if chat and chat:IsShown() then return end
     if ns.LISTS[ns.view].isTracker and ns.trackPage ~= "items" then return end
     ns.AddId(id, false)
+    -- a shift+click on a bag stack also opens the split window; close it
+    if C_Timer then
+        C_Timer.After(0, function() if StackSplitFrame and StackSplitFrame:IsShown() then StackSplitFrame:Hide() end end)
+    end
 end
 if hooksecurefunc then
     if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", OnLink) end

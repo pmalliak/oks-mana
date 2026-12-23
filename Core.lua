@@ -63,13 +63,18 @@ ns.LISTS.bar.defaults = ns.DEFAULT_BAR
 
 -- Defaults for your class: the Robe of the Archmage, mana gems and Frost power elixir
 -- are mage things, so other classes start without them.
+-- Warriors and rogues have no mana: no mana potions, runes or caster elixirs either.
 local MAGE_ONLY = { robe = true, gems = true, frostpower = true }
+local MANA_ONLY = { potions = true, runes = true, flask = true, arcane = true, mageblood = true }
+local NO_MANA = { WARRIOR = true, ROGUE = true }
 local function ForClass(list)
     local class
     if UnitClass then class = select(2, UnitClass("player")) end
     if class == "MAGE" or class == nil then return list end
     local out = {}
-    for _, s in ipairs(list) do if not MAGE_ONLY[s.key] then out[#out + 1] = s end end
+    for _, s in ipairs(list) do
+        if not MAGE_ONLY[s.key] and not (NO_MANA[class] and MANA_ONLY[s.key]) then out[#out + 1] = s end
+    end
     return out
 end
 ns.ForClass = ForClass
@@ -533,14 +538,39 @@ function ns.PlaceMacro(key)
     if not name or not PlaceAction or not HasAction then return end
     if GetMacroInfo(name) == nil then pending = true; Flush() end
     if not GetMacroInfo(name) then print("|cffffd100OKS Mana:|r the macro could not be made (macro slots full?)."); return end
-    for slot = 1, 72 do
-        if not HasAction(slot) then
-            ClearCursor()
-            PickupMacro(name)
-            PlaceAction(slot)
-            ClearCursor()
-            print(("|cffffd100OKS Mana:|r %s put on action button %d (bar %d, button %d)."):format(name, slot, math.floor((slot - 1) / 12) + 1, (slot - 1) % 12 + 1))
-            return
+    -- Bars you can see: the extra bars that are turned on, then the main bar.
+    -- Slots 13-24 (main bar page 2) are never used: that page is not on screen.
+    local BARS = { { 61, "bottom left bar" }, { 49, "bottom right bar" }, { 25, "right bar" }, { 37, "second right bar" } }
+    local on = { GetActionBarToggles and GetActionBarToggles() }
+    local order = {}
+    for i, b in ipairs(BARS) do if on[i] then order[#order + 1] = b end end
+    order[#order + 1] = { 1, "main bar" }
+    local function Where(slot)
+        for _, b in ipairs(BARS) do if slot >= b[1] and slot < b[1] + 12 then return b[2], slot - b[1] + 1 end end
+        if slot <= 12 then return "main bar", slot end
+        return "action slot " .. slot, nil
+    end
+    local index = GetMacroIndexByName and GetMacroIndexByName(name)
+    if index and index > 0 and GetActionInfo then
+        for slot = 1, 120 do
+            local kind, id = GetActionInfo(slot)
+            if kind == "macro" and id == index then
+                local bar, n = Where(slot)
+                print(("|cffffd100OKS Mana:|r %s is already on your %s%s."):format(name, bar, n and (", button " .. n) or ""))
+                return
+            end
+        end
+    end
+    for _, b in ipairs(order) do
+        for slot = b[1], b[1] + 11 do
+            if not HasAction(slot) then
+                ClearCursor()
+                PickupMacro(name)
+                PlaceAction(slot)
+                ClearCursor()
+                print(("|cffffd100OKS Mana:|r %s put on your %s, button %d."):format(name, b[2], slot - b[1] + 1))
+                return
+            end
         end
     end
     print("|cffffd100OKS Mana:|r no empty action button found; drag the macro onto a bar instead.")

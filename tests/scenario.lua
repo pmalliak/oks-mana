@@ -429,3 +429,23 @@ PlaceAction = function(s) ACT[s] = PICKED end
 COMBAT = false
 ns.PlaceMacro("mana")
 eq(ACT[3], "OKSMana")
+
+-- 0.5.26: already placed, visible bars first, no page 2
+GetMacroIndexByName = function(n) return n == "OKSHealth" and 7 or 0 end
+GetActionInfo = function(s) if s == 5 then return "macro", 7 end end
+ACT = {}
+ns.PlaceMacro("health"); assert(next(ACT) == nil, "already on a bar")
+GetActionInfo = function() end
+GetActionBarToggles = function() return true, false, false, false end
+ns.PlaceMacro("health"); eq(ACT[61], "OKSHealth")
+GetActionBarToggles = nil
+ACT = {}; for s = 1, 12 do ACT[s] = true end
+ns.PlaceMacro("health"); assert(ACT[13] == nil, "page 2 never used")
+UnitClass = function() return "Warrior", "WARRIOR" end
+keys = {}
+for _, s in ipairs(ForClass(ns.DEFAULT_STEPS)) do keys[s.key] = true end
+assert(not keys.potions and not keys.runes and keys.stones == nil, "warrior mana defaults")
+keys = {}
+for _, s in ipairs(ForClass(ns.DEFAULT_BAR)) do keys[s.key] = true end
+assert(not keys.flask and keys.food and not keys.arcane and not keys.mageblood, "warrior bar defaults")
+UnitClass = function() return "Mage", "MAGE" end
